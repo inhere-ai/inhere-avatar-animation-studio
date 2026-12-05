@@ -88,6 +88,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-o
 .stage.dark .show-side { color: #F6F4F0; border-color: #3A3936; }
 .stage.dark .show-side:hover { background: #33322F; }
 @media (max-width: 1500px) and (min-width: 981px) { .app.has-side .cap { bottom: 74px; } .app.has-side .tools { right: 14px; } }
+/* where the caption and the tick boxes would run into one another along the foot of the stage, the caption steps up */
+@media (min-width: 981px) { .stage.tight .cap { bottom: 74px; } }
 
 /* Import view */
 #code { display: block; width: 100%; height: calc(132px * var(--k)); min-height: 64px; resize: vertical; border: 0; border-radius: calc(10px * var(--k)); background: var(--row); color: var(--ink); padding: calc(12px * var(--k)) calc(14px * var(--k)); font: calc(12px * var(--k))/1.5 var(--mono); tab-size: 2; white-space: pre; overflow: auto; }
@@ -176,6 +178,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-o
 .tools .check[aria-checked="true"] .box svg { visibility: visible; color: var(--page); }
 .stage.dark .tools .check[aria-checked="true"] { color: #F6F4F0; }
 .stage.dark .tools .check[aria-checked="true"] .box svg { color: #1B1B1A; }
+/* Offline's palette: four dots beside its tick box, shown while it is ticked */
+.tools .pals { display: inline-flex; align-items: center; gap: 7px; padding: 0 6px 0 2px; }
+.tools .pals[hidden] { display: none; }
+.tools .pals .pal { width: 14px; height: 14px; padding: 0; border-radius: 50%; flex: none; }
+.tools .pals .pal[aria-checked="true"] { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+.stage.dark .tools .pals .pal[aria-checked="true"] { outline-color: #F6F4F0; }
 .tools .sep { width: 1px; align-self: center; height: 16px; background: var(--rule); margin: 0 4px; }
 .stage.dark .tools .sep { background: #3A3936; }
 
@@ -294,6 +302,7 @@ add({ id: 'my-motion', name: 'My motion', L: 4,
           <div class="seg" role="group" aria-labelledby="lblLayers" id="layers">
             <button type="button" data-v="icon" aria-pressed="true">Icon</button>
             <button type="button" data-v="gradient" aria-pressed="false">Gradient</button>
+            <button type="button" data-v="offline" aria-pressed="false" title="The gradient as it is in Offline mode, when the internet is cut off">Offline</button>
           </div>
         </div>
       </div>
@@ -324,6 +333,8 @@ add({ id: 'my-motion', name: 'My motion', L: 4,
     <div class="tools">
       <button type="button" class="check" id="icon" role="checkbox" aria-checked="true"><span class="box" aria-hidden="true"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.1 7.3 8 2.9" stroke="currentColor" stroke-width="1.5"/></svg></span>Icon</button>
       <button type="button" class="check" id="grad" role="checkbox" aria-checked="false"><span class="box" aria-hidden="true"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.1 7.3 8 2.9" stroke="currentColor" stroke-width="1.5"/></svg></span>Gradient</button>
+      <button type="button" class="check" id="offline" role="checkbox" aria-checked="false" title="Offline mode: the internet is cut off to keep data private. The gradient changes to say so."><span class="box" aria-hidden="true"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.1 7.3 8 2.9" stroke="currentColor" stroke-width="1.5"/></svg></span>Offline</button>
+      <span class="pals" id="pals" role="radiogroup" aria-label="Offline palette" hidden></span>
       <span class="sep" aria-hidden="true"></span>
       <button type="button" id="pause" aria-pressed="false">Pause</button>
       <button type="button" id="invert" aria-pressed="false">Invert</button>
@@ -3308,9 +3319,48 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
   /* Liquid gradient, drawn on the GPU: a slowly folding field in the colours of the reference (violet,
      periwinkle, sky, aqua, the brand mint, lime, bright lime), lit like a glossy surface so the folds catch
      a pale highlight, with a lighter ring just inside the edge of the screen. The state's gradient shapes
-     where it shows. Falls back to the flat mint glow where WebGL is missing. */
+     where it shows. Falls back to the flat mint glow where WebGL is missing.
+
+     Offline (uOff from 0 to 1) is the same light in another dress, for when the internet is cut off to keep
+     data private. The colours come from the brand's Visual Treatment tool. The online liquid is that tool's
+     Blob in its Lime palette; Offline is the same Blob in its Lilac palette: the same tones through another
+     gradient map (violet where Lime is mint and lime, with rose and a coral ember in the folds where Lime is
+     periwinkle), then the tool's halation in Lilac's tint, and a little of its grain. Because a state must
+     never be told by colour alone, its shape changes too:
+       - the light is held back from the edge of the screen, with nothing drawn round it;
+       - the band between it and the edge is left empty: the air gap;
+       - round the very edge runs a ring of small dots in the brand's offline grey: the line out, cut.
+     It has no gloss, as in the tool, and moves at half the pace. Everything a state does to the light,
+     its rim, lights, blooms and waves, still happens, inside that smaller circle. */
+  /* Offline's colours: the palettes of the brand's Visual Treatment tool, as that tool holds them (tone, colour),
+     each with the tint its halation bleeds. The online liquid is the tool's Blob in its Lime palette; Offline is
+     the same Blob in one of the others. OFF_TONES are the tones the liquid's map is read at, the same ones the
+     online ramp takes from Lime, so the two looks are the same picture in two palettes. */
+  const OFF_PALETTES = {
+    lilac: { tint: '#5e4e74', stops: [[0, '#ff9e7a'], [.165, '#fa967a'], [.18, '#f08482'], [.195, '#e07090'], [.215, '#c858a8'], [.24, '#b454b4'], [.28, '#9c62c6'], [.34, '#8c6ed4'], [.45, '#8a72d6'], [.56, '#9d8fd8'], [.64, '#ab9ad6'], [.7, '#b2a0d2'], [.8, '#bfabd1'], [1, '#c2aed2']] },
+    coral: { tint: '#8a4252', stops: [[0, '#f7efe8'], [.17, '#f1eae8'], [.184, '#e2def0'], [.192, '#cbe9de'], [.199, '#d2cef0'], [.21, '#b4aeec'], [.23, '#9c94e2'], [.26, '#8f86de'], [.36, '#8a7cd8'], [.46, '#a060c4'], [.53, '#c655a8'], [.6, '#e3738b'], [.66, '#f88070'], [.7, '#fd846a'], [1, '#fd866b']] },
+    indigo: { tint: '#c0505a', stops: [[0, '#3c28b4'], [.18, '#4a2fbd'], [.2, '#5a36cc'], [.212, '#683ad0'], [.222, '#9040c1'], [.232, '#b046b0'], [.24, '#e0548a'], [.248, '#f95e6a'], [.275, '#fe6772'], [.3, '#fe7082'], [.34, '#fe7a92'], [.39, '#fe89a7'], [.45, '#f99eb4'], [.52, '#fb8a80'], [.6, '#fb7069'], [.66, '#ef6853'], [.74, '#fcb59f'], [.8, '#fee0d8'], [1, '#ffe4de']] },
+    blush: { tint: '#9a4a60', stops: [[0, '#fbc2c6'], [.18, '#f9b0b9'], [.2, '#fca2b4'], [.212, '#fc97b1'], [.235, '#fe82a0'], [.25, '#fe6d7c'], [.29, '#fc5b61'], [.315, '#ee536c'], [.33, '#e4517b'], [.38, '#d94e8a'], [.45, '#c84a9c'], [.52, '#bc47ad'], [.6, '#c45aa8'], [.66, '#e88aa8'], [.7, '#f6c2c6'], [1, '#f8c8cb']] }
+  };
+  const OFF_DEFAULT = 'lilac', OFF_TONES = [0.165, 0.19, 0.21, 0.3, 0.33, 0.4, 0.64];
+  function offPalette(name) {
+    const P = OFF_PALETTES[name] || OFF_PALETTES[OFF_DEFAULT];
+    if (!P.lut) {
+      const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+      const at = tone => { const st = P.stops; let i = 0; while (i < st.length - 2 && tone > st[i + 1][0]) i++; const a = st[i], b = st[i + 1], k = clamp((tone - a[0]) / (b[0] - a[0]), 0, 1), ca = rgb(a[1]), cb = rgb(b[1]); return ca.map((v, j) => v + (cb[j] - v) * k); };
+      const cols = OFF_TONES.map(at);
+      P.lut = new Float32Array(21); cols.forEach((c, i) => P.lut.set(c, 3 * i));
+      P.tintRgb = new Float32Array(rgb(P.tint));
+      P.css = cols[5].map(v => Math.round(v * 255)).join(',');
+      P.hex = cols.map(c => '#' + c.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join(''));
+    }
+    return P;
+  }
+  /* how much light a state is showing, 0 to 1: Offline's cut line goes when it goes */
+  const presence = g => clamp(Math.max(g.rim || 0, ...(g.lights || []).map(L => L.al || 0), ...(g.blooms || []).map(b => b.al || 0), ...(g.waves || []).map(v => v.al || 0)) / 0.1, 0, 1);
   const LIQUID_FS = `
-uniform vec2 uRes; uniform float uT, uT2, uBlend, uRim, uRimW, uHue, uWarp, uSheen, uMix, uDark;
+uniform vec2 uRes; uniform float uT, uT2, uBlend, uRim, uRimW, uHue, uWarp, uSheen, uMix, uDark, uOff, uPres;
+uniform vec3 uOC[7], uTint;
 uniform vec4 uL[12]; uniform vec4 uB[4]; uniform vec4 uW[2];
 vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}
 vec2 mod289(vec2 x){return x-floor(x*(1./289.))*289.;}
@@ -3334,10 +3384,18 @@ vec3 ramp(float x){
  if(x<.17)return mix(c0,c1,x/.17); if(x<.34)return mix(c1,c2,(x-.17)/.17); if(x<.5)return mix(c2,c3,(x-.34)/.16);
  if(x<.64)return mix(c3,c4,(x-.5)/.14); if(x<.8)return mix(c4,c5,(x-.64)/.16); return mix(c5,c6,clamp((x-.8)/.13,0.,1.));}
 float lobes(float a,float t){return .5*sin(3.*a+.31*t)+.3*sin(5.*a-.23*t+1.3)+.2*sin(8.*a+.17*t+2.4);}
+/* Offline's gradient map: seven colours of one of the Visual Treatment tool's palettes (see OFF_PALETTES), at the steps of the ramp above */
+vec3 rampOff(float x){
+ if(x<.17)return mix(uOC[0],uOC[1],x/.17); if(x<.34)return mix(uOC[1],uOC[2],(x-.17)/.17); if(x<.5)return mix(uOC[2],uOC[3],(x-.34)/.16);
+ if(x<.64)return mix(uOC[3],uOC[4],(x-.5)/.14); if(x<.8)return mix(uOC[4],uOC[5],(x-.64)/.16); return mix(uOC[5],uOC[6],clamp((x-.8)/.13,0.,1.));}
+float hash12(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash12(i),hash12(i+vec2(1.,0.)),f.x),mix(hash12(i+vec2(0.,1.)),hash12(i+vec2(1.,1.)),f.x),f.y);}
 float soft(float x){x=clamp(x,0.,1.); float y=1.-x*x; return y*y;}
 void main(){
- vec2 uv=gl_FragCoord.xy/uRes; vec2 p=vec2(uv.x*2.-1.,1.-uv.y*2.); float d=length(p);
- if(d>1.){FRAG=vec4(0.);return;}
+ vec2 uv=gl_FragCoord.xy/uRes; vec2 p0=vec2(uv.x*2.-1.,1.-uv.y*2.); float d0=length(p0);
+ if(d0>1.){FRAG=vec4(0.);return;}
+ /* Offline holds the light back from the edge: everything below is worked out as if this smaller circle were the screen */
+ float wall=mix(1.,.835,uOff); vec2 p=p0/wall; float d=length(p);
  /* The glow hugs the edge. How far in it reaches changes round the circle: slow lobes push in and pull
     back, and lights near the rim swell the reach where they sit. Lights further in stay soft blobs. */
  float e=1.-d, ang=atan(p.y,p.x);
@@ -3350,22 +3408,39 @@ void main(){
  float k=clamp(1.-e/max(reach,.001),0.,1.); keep*=1.-inten*k*k*(3.-2.*k);
  for(int i=0;i<4;i++){vec4 B=uB[i]; if(B.w<=0.)continue; keep*=1.-clamp(B.w*1.2,0.,1.)*soft(length(p/vec2(B.y,B.z))/max(B.x,.001));}
  for(int i=0;i<2;i++){vec4 W=uW[i]; if(W.z<=0.)continue; keep*=1.-clamp(W.z*1.2,0.,1.)*max(0.,1.-abs(d-W.x)/W.y);}
- float m=clamp(1.-keep,0.,1.), a=1.-pow(1.-m,1.8+1.2*uDark);
+ float m=clamp(1.-keep,0.,1.);
+ if(uOff>0.)m*=1.-smoothstep(1.-mix(3./uRes.x,.03,uOff),1.,d);     /* nothing past it, and a soft edge in place of the screen's own */
+ float a=1.-pow(1.-m,1.8+1.2*uDark);
  float fr=mix(field(p,uT),field(p,uT2),uBlend), f=.5+.5*th(1.7*fr);
  vec3 col=ramp(clamp(f+.3*uHue,0.,1.)), HL=vec3(.914,.992,1.);
+ /* the same tone through the Offline palette's map, and its palest tint where the online light is pale aqua */
+ if(uOff>0.){col=mix(col,rampOff(clamp(f+.3*uHue,0.,1.)),uOff); HL=mix(HL,mix(uOC[6],vec3(1.),.82),uOff);}
 #ifdef HAS_DERIV
  vec2 gr=vec2(dFdx(fr)*uRes.x*.5,-dFdy(fr)*uRes.y*.5)*.55;
  vec3 n=normalize(vec3(-gr,1.)), Ld=normalize(vec3(-.45,-.6,.75)), H=normalize(Ld+vec3(0.,0.,1.));
  float spec=pow(max(dot(n,H),0.),9.)*.45;
  col*=.96+.08*dot(n,Ld);
- col=mix(col,HL,clamp(spec*.8*uSheen,0.,1.));
+ col=mix(col,HL,clamp(spec*.8*uSheen*(1.-uOff),0.,1.));
 #endif
- col=mix(col,HL,.22*a*a*uDark);
+ col=mix(col,HL,.22*a*a*uDark*(1.-.8*uOff));
  float lens=smoothstep(.5,.97,d)*pow(max(0.,dot(p/max(d,1e-4),vec2(-.6,-.8))),3.);
- col=mix(col,HL,.4*lens*clamp(a*1.5,0.,1.));
- float ring=exp(-pow((1.-d)/.028,2.))*m;
+ col=mix(col,HL,.4*lens*clamp(a*1.5,0.,1.)*(1.-uOff));
+ float ring=exp(-pow((1.-d)/.028,2.))*m*(1.-uOff);
  col=mix(col,HL,ring*.5); a=max(a,ring*.55);
- a*=smoothstep(1.,1.-2.5/uRes.x,d)*uMix;
+ if(uOff>0.){
+  /* halation, as the treatment tool has it: where the light is strongest it bleeds the palette's tint */
+  col=1.-(1.-col)*(1.-clamp(a*a*uTint*.4*uOff*(.4+.6*uDark),0.,1.));
+  /* round the edge of the screen, a ring of small dots in the offline grey. It goes when the state's light
+     goes (the screen coming on, or off), so a dark screen stays dark. */
+  vec3 cutC=mix(vec3(.541,.529,.498),vec3(.522,.510,.482),uDark);
+  float nd=60., ua=fract(ang/6.2831853*nd)-.5, re=.966; vec2 q=vec2(ua*6.2831853/nd*re,d0-re);
+  float cut=(1.-smoothstep(.0085,.0085+3./uRes.x,length(q)))*uPres;
+  col=mix(col,cutC,cut*uOff); a=max(a,cut*.9*uOff);
+  /* the tool's film grain, a little of it, strongest in the midtones */
+  float n=vnoise(gl_FragCoord.xy/max(1.,uRes.y/700.))-.5, l=dot(col,vec3(.299,.587,.114));
+  col+=n*.06*(.15+3.4*l*(1.-l))*uOff; a*=1.+n*.12*uOff*(1.-cut);
+  a=clamp(a,0.,1.);}
+ a*=smoothstep(1.,1.-2.5/uRes.x,d0)*uMix;
  FRAG=vec4(col*a,a);}`;
   function makeLiquid() {
     if (typeof document === 'undefined') return null;
@@ -3386,11 +3461,11 @@ void main(){
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    const U = {}; ['uRes', 'uT', 'uT2', 'uBlend', 'uRim', 'uRimW', 'uHue', 'uWarp', 'uSheen', 'uMix', 'uDark', 'uL', 'uB', 'uW'].forEach(n => { U[n] = gl.getUniformLocation(prog, n) || gl.getUniformLocation(prog, n + '[0]'); });
+    const U = {}; ['uRes', 'uT', 'uT2', 'uBlend', 'uRim', 'uRimW', 'uHue', 'uWarp', 'uSheen', 'uMix', 'uDark', 'uOff', 'uPres', 'uOC', 'uTint', 'uL', 'uB', 'uW'].forEach(n => { U[n] = gl.getUniformLocation(prog, n) || gl.getUniformLocation(prog, n + '[0]'); });
     const Lb = new Float32Array(48), Bb = new Float32Array(16), Wb = new Float32Array(8);
     return {
       canvas: cv,
-      render(g, px, t, mix, dark, t2, blend) {
+      render(g, px, t, mix, dark, t2, blend, off, pal) {
         if (cv.width !== px) { cv.width = px; cv.height = px; }
         gl.viewport(0, 0, px, px);
         Lb.fill(0); Bb.fill(0); Wb.fill(0);
@@ -3399,15 +3474,19 @@ void main(){
         (g.waves || []).slice().sort((p, q) => q.al - p.al).slice(0, 2).forEach((v, i) => Wb.set([v.r, v.w, v.al, 0], 4 * i));
         gl.uniform2f(U.uRes, px, px); gl.uniform1f(U.uT, t); gl.uniform1f(U.uT2, t2 == null ? t : t2); gl.uniform1f(U.uBlend, blend || 0); gl.uniform1f(U.uRim, g.rim || 0); gl.uniform1f(U.uRimW, g.rimW || 0.36);
         gl.uniform1f(U.uHue, g.hue || 0); gl.uniform1f(U.uWarp, g.warp == null ? 1 : g.warp); gl.uniform1f(U.uSheen, g.sheen == null ? 1 : g.sheen);
-        gl.uniform1f(U.uMix, mix); gl.uniform1f(U.uDark, dark ? 1 : 0);
+        gl.uniform1f(U.uMix, mix); gl.uniform1f(U.uDark, dark ? 1 : 0); gl.uniform1f(U.uOff, clamp(+off || 0, 0, 1));
+        const P = offPalette(pal); gl.uniform3fv(U.uOC, P.lut); gl.uniform3fv(U.uTint, P.tintRgb); gl.uniform1f(U.uPres, presence(g));
         gl.uniform4fv(U.uL, Lb); gl.uniform4fv(U.uB, Bb); gl.uniform4fv(U.uW, Wb);
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
     };
   }
-  function paintGradient(ctx, g, cx, cy, R, rgb, A) {
+  function paintGradient(ctx, g, cx, cy, R, rgb, A, off) {
     if (!g || A <= 0.001) return;
+    const R0 = R;
+    const P = off ? offPalette(off === true ? null : off) : null;
+    if (P) { R = R0 * 0.835; rgb = P.css; }      /* offline: the palette's main colour, held back from the edge */
     const c = a => 'rgba(' + rgb + ',' + clamp(a, 0, 1).toFixed(4) + ')';
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.clip();
@@ -3437,30 +3516,36 @@ void main(){
       ctx.fillStyle = gr; box();
     }
     ctx.restore();
+    if (P) {       /* the cut line of dots round the edge of the screen */
+      ctx.save(); ctx.globalAlpha = clamp(A, 0, 1) * presence(g);
+      ctx.fillStyle = 'rgb(138,135,127)';
+      for (let i = 0; i < 60; i++) { const a = (i + 0.5) / 60 * TAU; ctx.beginPath(); ctx.arc(cx + R0 * 0.966 * Math.cos(a), cy + R0 * 0.966 * Math.sin(a), R0 * 0.0085, 0, TAU); ctx.fill(); }
+      ctx.restore();
+    }
   }
   const hexRgb = h => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || ''); return m ? [1, 2, 3].map(i => parseInt(m[i], 16)).join(',') : '129,255,175'; };
 
-  const CALM = 0.7;
+  const CALM = 0.7, OFF_PACE = 0.5;     /* offline, the liquid moves at half the pace */
   const isLight = hex => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return false; const v = parseInt(m[1], 16); return ((v >> 16 & 255) * 0.3 + (v >> 8 & 255) * 0.59 + (v & 255) * 0.11) > 140; };
   /* For exports. The gradient's clock at each frame time follows the state's flow; a looping state also
      blends towards the clock one whole loop earlier, so its last frame leads straight back into its first. */
-  function gradientClocks(st, times, gAt) {
+  function gradientClocks(st, times, gAt, offline) {
     const n = times.length, dt = n > 1 ? times[1] - times[0] : 0, cs = [];
     let c = 7.3;
-    for (let i = 0; i < n; i++) { cs.push(c); c += CALM * ((gAt ? gAt(times[i]) : gradientAt(st, times[i])).flow || 0.5) * dt; }
+    for (let i = 0; i < n; i++) { cs.push(c); c += CALM * (offline ? OFF_PACE : 1) * ((gAt ? gAt(times[i]) : gradientAt(st, times[i])).flow || 0.5) * dt; }
     const span = c - 7.3;
     return cs.map((t1, i) => st.once ? { t1, t2: t1, blend: 0 } : { t1, t2: t1 - span, blend: i / n });
   }
   let exportLiquid;
   /* Draws a state's gradient behind whatever is already on ctx (size x size), as the live view does */
-  function drawGradientLayer(ctx, st, t, size, ink, clock, gOverride) {
-    const g = gOverride || gradientAt(st, t), R = size * 0.495, k = clock || { t1: 7.3 + CALM * 0.5 * t, blend: 0 };
+  function drawGradientLayer(ctx, st, t, size, ink, clock, gOverride, offline) {
+    const g = gOverride || gradientAt(st, t), R = size * 0.495, k = clock || { t1: 7.3 + CALM * (offline ? OFF_PACE : 1) * 0.5 * t, blend: 0 };
     if (exportLiquid === undefined) exportLiquid = makeLiquid();
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'destination-over';
     if (exportLiquid) {
-      exportLiquid.render(g, Math.max(64, Math.min(1080, Math.round(2 * R))), k.t1, 1, isLight(ink), k.t2, k.blend);
+      exportLiquid.render(g, Math.max(64, Math.min(1080, Math.round(2 * R))), k.t1, 1, isLight(ink), k.t2, k.blend, offline ? 1 : 0, typeof offline === 'string' ? offline : null);
       ctx.drawImage(exportLiquid.canvas, size / 2 - R, size / 2 - R, 2 * R, 2 * R);
-    } else paintGradient(ctx, g, size / 2, size / 2, R, hexRgb('#81FFAF'), 1);
+    } else paintGradient(ctx, g, size / 2, size / 2, R, hexRgb('#81FFAF'), 1, offline || false);
     ctx.restore();
   }
 
@@ -3688,8 +3773,11 @@ void main(){
     opts = opts || {};
     const ctx = canvas.getContext('2d');
     const api = { ink: opts.ink || E.COLORS.ink, paused: false, speed: 1, onChange: null, onTick: null, mic: null,
-      gradient: !!opts.gradient, gradientColor: opts.gradientColor || '#81FFAF', icon: opts.icon !== false };
-    let gMix = api.gradient ? 1 : 0, gLast = null, gFade = null, gCur = null, gClock = 7.3, liquid;
+      gradient: !!opts.gradient, gradientColor: opts.gradientColor || '#81FFAF', icon: opts.icon !== false,
+      /* Offline: the internet is cut off to keep data private. The gradient changes its dress to say so; the states do not change.
+         offlinePalette names which of the Visual Treatment tool's palettes it wears: lilac (the default), coral, indigo or blush. */
+      offline: !!opts.offline, offlinePalette: opts.offlinePalette || OFF_DEFAULT };
+    let gMix = api.gradient ? 1 : 0, oMix = api.offline ? 1 : 0, gLast = null, gFade = null, gCur = null, gClock = 7.3, liquid;
     /* Listening and Recording follow the live level while a microphone is attached; everything else, and
        every export, plays the designed loop. */
     const live = (st, t, f) => {
@@ -3851,16 +3939,17 @@ void main(){
         if (liquid === undefined) liquid = api.liquid === false ? null : makeLiquid();
         if (liquid) {
           const px = Math.max(64, Math.min(640, Math.round(2 * R)));
-          liquid.render(g, px, gClock, gMix, inkLight);
+          liquid.render(g, px, gClock, gMix, inkLight, undefined, undefined, ease5(oMix), api.offlinePalette);
           ctx.drawImage(liquid.canvas, w / 2 - R, h / 2 - R, 2 * R, 2 * R);
-        } else paintGradient(ctx, g, w / 2, h / 2, R, hexRgb(api.gradientColor), gMix);
+        } else paintGradient(ctx, g, w / 2, h / 2, R, hexRgb(api.gradientColor), gMix, oMix > 0.5 ? (api.offlinePalette || true) : false);
         ctx.globalCompositeOperation = 'source-over';
       } else { gLast = null; gFade = null; gCur = null; }
     }
     api.tick = dt => {
       if (api.mic && api.mic.active) api.mic.sample(performance.now() / 1000);
       gMix = clamp(gMix + (api.gradient ? 1 : -1) * dt / 0.4, 0, 1);
-      if (!api.paused) { advance(dt * api.speed); gClock += dt * api.speed * CALM * (gLast && gLast.flow != null ? gLast.flow : 0.5); if (gFade) { gFade.k += dt * api.speed; if (gFade.k >= gFade.dur) gFade = null; } }
+      oMix = clamp(oMix + (api.offline ? 1 : -1) * dt / 0.7, 0, 1);       /* online and offline change into one another over 0.7s */
+      if (!api.paused) { advance(dt * api.speed); gClock += dt * api.speed * CALM * lerp(1, OFF_PACE, oMix) * (gLast && gLast.flow != null ? gLast.flow : 0.5); if (gFade) { gFade.k += dt * api.speed; if (gFade.k >= gFade.dur) gFade = null; } }
       draw(); if (api.onTick) api.onTick(api.info());
     };
     api.info = () => tr ? { state: api.state(), transition: true, t: tr.t, len: tr.dur, mode: tr.mode } : cur.blank ? { state: 'off', blank: true } : { state: cur.st.id, t: cur.t, len: cur.st.len, once: !!cur.st.once };
@@ -3870,6 +3959,7 @@ void main(){
   }
 
   root.InHereAvatar = { STATES, byId, create, createMic, drawState, polysAt, engineTime, spinAt, FRAME, easeAE, gradientAt, paintGradient, gradientClocks, drawGradientLayer, circleClip, drawPolys,
+    offlinePalettes: Object.keys(OFF_PALETTES), offlinePalette: n => { const P = offPalette(n); return { name: OFF_PALETTES[n] ? n : OFF_DEFAULT, colours: P.hex.slice(), tint: P.tint }; },
     addState, removeState, restore, tune, snapshot, LIGHTS: Object.keys(GRAD).filter(k => k !== 'on') };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -3895,7 +3985,7 @@ void main(){
     const clip = o.circle && AV.circleClip ? AV.circleClip(st) : null, len = clip ? clip.len : st.len;
     const n = Math.max(1, Math.round(len * o.fps)), times = [];
     for (let k = 0; k < n; k++) times.push(st.once ? k / o.fps : k * len / n);
-    return { clip, times, clocks: o.gradient ? AV.gradientClocks(st, times, clip ? (t => clip.at(t, true).g) : null) : null };
+    return { clip, times, clocks: o.gradient ? AV.gradientClocks(st, times, clip ? (t => clip.at(t, true).g) : null, o.offline) : null };
   }
   function renderFrame(ctx, size, st, t, o) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3904,7 +3994,7 @@ void main(){
     const spec = o.clip ? o.clip.at(t, !!o.gradient) : null, ts = spec ? spec.t : t;
     const paint = c => {
       if (o.icon !== false) { if (spec && spec.polys) AV.drawPolys(c, spec.polys, size, o.ink); else AV.drawState(c, st, ts, size, size, o.ink); }
-      if (o.gradient) AV.drawGradientLayer(c, st, ts, size, o.ink, o.clock, spec && spec.g);
+      if (o.gradient) AV.drawGradientLayer(c, st, ts, size, o.ink, o.clock, spec && spec.g, o.offline);
     };
     if (o.bg) {
       ctx.fillStyle = o.bg; ctx.fillRect(0, 0, size, size);
@@ -4202,7 +4292,7 @@ void main(){
   const tick = () => new Promise(r => setTimeout(r, 0));
   async function toPng(c) { const b = c.convertToBlob ? await c.convertToBlob({ type: 'image/png' }) : await new Promise(r => c.toBlob(r, 'image/png')); return new Uint8Array(await b.arrayBuffer()); }
   async function pngFrames(st, o, onFrame, progress) {
-    const size = o.size, c = makeCanvas(size), ctx = c.getContext('2d'), F = framesFor(st, o), times = F.times, clocks = F.clocks, ro = { ink: o.ink, bg: o.bg, icon: o.icon, gradient: o.gradient, clip: F.clip };
+    const size = o.size, c = makeCanvas(size), ctx = c.getContext('2d'), F = framesFor(st, o), times = F.times, clocks = F.clocks, ro = { ink: o.ink, bg: o.bg, icon: o.icon, gradient: o.gradient, offline: o.offline, clip: F.clip };
     for (let i = 0; i < times.length; i++) {
       if (clocks) ro.clock = clocks[i];
       renderFrame(ctx, size, st, times[i], ro);
@@ -4277,7 +4367,7 @@ void main(){
   /* QuickTime MOV with the PNG codec, written frame by frame to a sink */
   async function movTo(sink, st, o, progress) {
     const size = o.size, c = makeCanvas(size), ctx = c.getContext('2d'), F = framesFor(st, o), times = F.times, clocks = F.clocks, sizes = [];
-    const ro = { ink: o.ink, bg: o.bg, icon: o.icon, gradient: o.gradient, clip: F.clip };
+    const ro = { ink: o.ink, bg: o.bg, icon: o.icon, gradient: o.gradient, offline: o.offline, clip: F.clip };
     let total = 0;
     try {
       await sink.write(movHead());
@@ -4308,7 +4398,7 @@ void main(){
     let fail = null;
     const encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { fail = e; } });
     encoder.configure({ codec, width: size, height: size, bitrate: Math.round(10e6 * (size * size) / (1080 * 1080)) + 1e6, framerate: o.fps, latencyMode: 'quality' });
-    const ro = { ink: o.ink, bg: o.bg || '#ffffff', icon: o.icon, gradient: o.gradient, clip: F.clip }, clocks = F.clocks, us = 1e6 / o.fps;
+    const ro = { ink: o.ink, bg: o.bg || '#ffffff', icon: o.icon, gradient: o.gradient, offline: o.offline, clip: F.clip }, clocks = F.clocks, us = 1e6 / o.fps;
     for (let i = 0; i < times.length; i++) {
       if (fail) throw fail;
       if (clocks) ro.clock = clocks[i];
@@ -4329,6 +4419,14 @@ void main(){
     return {
       product: 'InHere', set: 'Avatar states', version: '1.0', designedBy: 'HOW+HOW',
       canvas: { sizePx: size, fps, background: o.bg || 'transparent', ink: o.ink || '#1a1a1a', note: 'Two colours only: solid ink on the background. Nothing fades; shapes arrive and leave by scale.' },
+      gradient: {
+        summary: 'An optional light inside the round screen, behind the icon. Each state shapes it (a glow at the rim, lights that move, blooms and waves). It has two looks, set globally; the states and their timing are the same in both.',
+        online: { palette: ['#7d79ab', '#849ad2', '#8dc5ce', '#93dccb', '#81ffaf', '#aff75c', '#d2ff7a'], note: 'The normal setting. A glossy liquid in the colours of the Visual Treatment tool\'s Blob in its Lime palette, reaching in from the edge of the screen.' },
+        offline: { palette: AV.offlinePalette(o.offlinePalette).name, colours: AV.offlinePalette(o.offlinePalette).colours, halationTint: AV.offlinePalette(o.offlinePalette).tint, otherPalettes: AV.offlinePalettes.filter(n => n !== AV.offlinePalette(o.offlinePalette).name),
+          lightRadius: 0.835, cutLine: { dots: 60, radius: 0.966, dotRadius: 0.0085, colour: '#8a877f' },
+          note: 'Offline mode: the internet is cut off to keep data private. The same light in another palette of the Visual Treatment tool, held back to 0.835 of the screen radius with no line round it, an empty band outside it and a ring of 60 small dots in the offline grey round the edge. No gloss, and half the pace. A state, not an error. Always pair it with the word Offline.' },
+        change: 'Online and offline change into one another over 0.7s.', runtime: 'avatar.gradient = true; avatar.offline = true; avatar.offlinePalette = "' + AV.offlinePalette(o.offlinePalette).name + '";'
+      },
       states: AV.STATES.map(st => ({
         id: st.id, number: st.no, name: st.name, type: st.once ? 'one-shot' : 'loop',
         seconds: +st.len.toFixed(4), frames: Math.round(st.len * fps),
@@ -4493,15 +4591,32 @@ void main(){
   let lastMeta = '';
   avatar.onTick = info => {
     const st = A.byId(info.state);
-    const meta = info.transition ? 'Changing' : info.blank ? 'Screen off' : avatar.mic ? 'Live' : (st.once ? 'Plays once, ' : 'Loop, ') + st.len.toFixed(1) + 's';
+    const meta = (avatar.offline && !info.blank ? 'Offline · ' : '') + (info.transition ? 'Changing' : info.blank ? 'Screen off' : avatar.mic ? 'Live' : (st.once ? 'Plays once, ' : 'Loop, ') + st.len.toFixed(1) + 's');
     if (meta !== lastMeta) { $('capMeta').textContent = meta; lastMeta = meta; }
     if (avatar.mic) micBtn.style.setProperty('--lv', avatar.mic.level().toFixed(2));
   };
+  /* The caption and the tick boxes share the foot of the stage. Lifting the caption does not change how wide either is, so this settles at once. */
+  const capEl = document.querySelector('.cap'), toolsEl = document.querySelector('.tools');
+  const fitCap = () => stage.classList.toggle('tight', capEl.getBoundingClientRect().right + 16 > toolsEl.getBoundingClientRect().left);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(fitCap); ro.observe(stage); ro.observe(capEl); ro.observe(toolsEl); } else addEventListener('resize', fitCap);
+  fitCap();
   const pauseBtn = $('pause');
   pauseBtn.addEventListener('click', () => { avatar.paused = !avatar.paused; pauseBtn.setAttribute('aria-pressed', String(avatar.paused)); pauseBtn.textContent = avatar.paused ? 'Play' : 'Pause'; });
   if (reduce) pauseBtn.click();
   const gradBtn = $('grad');
   gradBtn.addEventListener('click', () => setLayer('gradient', !avatar.gradient));
+  const offBtn = $('offline');
+  offBtn.addEventListener('click', () => setLayer('offline', !avatar.offline));
+  /* which of the Visual Treatment tool's palettes Offline wears */
+  const palsEl = $('pals');
+  const setPalette = n => { avatar.offlinePalette = n; palsEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === n))); };
+  A.offlinePalettes.forEach(n => {
+    const b = document.createElement('button'), c = A.offlinePalette(n).colours, name = n[0].toUpperCase() + n.slice(1);
+    b.type = 'button'; b.className = 'pal'; b.dataset.v = n; b.title = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name + ' palette');
+    b.style.background = 'linear-gradient(135deg, ' + c[1] + ', ' + c[3] + ' 55%, ' + c[5] + ')';
+    b.addEventListener('click', () => setPalette(n)); palsEl.appendChild(b);
+  });
+  setPalette(avatar.offlinePalette);
   const iconBtn = $('icon');
   iconBtn.addEventListener('click', () => setLayer('icon', !avatar.icon));
   const invBtn = $('invert');
@@ -4525,7 +4640,7 @@ void main(){
     bg: [['None', ''], ['White', '#FFFFFF'], ['Black', '#000000']],
     ink: [['Dark', '#1A1A1A'], ['Light', '#FFFFFF']]
   };
-  const sel = { scope: 'one', fmt: 'pack', size: 1080, fps: 60, bg: '', ink: '#1A1A1A', icon: true, gradient: false, circle: null };
+  const sel = { scope: 'one', fmt: 'pack', size: 1080, fps: 60, bg: '', ink: '#1A1A1A', icon: true, gradient: false, offline: false, circle: null };
   /* Starting and ending on the circle: on by default for all ten, so the clips chain; off for a single state */
   const circleOn = () => sel.circle == null ? sel.scope === 'all' : sel.circle;
   const RASTER = ['mp4', 'mov', 'png'];
@@ -4564,7 +4679,8 @@ void main(){
         b.disabled = key === 'scope' ? (f.all && b.dataset.v === 'one') : (!uses[key] || (key === 'bg' && sel.fmt === 'mp4' && b.dataset.v === ''));
       });
     });
-    /* Icon and gradient: video and frames can carry either or both; Lottie carries the icons only */
+    /* Icon and gradient: video and frames can carry either or both; Lottie carries the icons only.
+       Offline is the gradient in its other dress, so it counts only while the gradient is included. */
     const raster = RASTER.includes(sel.fmt), vector = ['lottie', 'pack'].includes(sel.fmt);
     const endsBtn = $('ends').querySelector('button');
     endsBtn.setAttribute('aria-pressed', String(raster && circleOn())); endsBtn.disabled = !raster;
@@ -4576,6 +4692,11 @@ void main(){
   /* The stage tick boxes and the export's Include choice are one setting, so the preview shows what exports */
   function setLayer(k, on) {
     if (k === 'icon') { avatar.icon = on; iconBtn.setAttribute('aria-checked', String(on)); }
+    else if (k === 'offline') {
+      /* Offline is a mode of the whole device, shown by the gradient: turning it on brings the gradient with it */
+      avatar.offline = on; offBtn.setAttribute('aria-checked', String(on)); palsEl.hidden = !on;
+      if (on && !avatar.gradient) { avatar.gradient = sel.gradient = true; gradBtn.setAttribute('aria-checked', 'true'); }
+    }
     else { avatar.gradient = on; gradBtn.setAttribute('aria-checked', String(on)); }
     sel[k] = on; refresh(false);
   }
@@ -4607,14 +4728,14 @@ void main(){
   };
   /* The runtime carries any imported motions with it and adds their states as it loads */
   const addedStates = () => A.STATES.filter(st => st.added);
-  const runtimeSource = () => '/* InHere avatar runtime, v1.1. Designed by HOW+HOW.\n   Load this file, then:\n     const avatar = InHereAvatar.create(canvas, { ink: "#1a1a1a" }).start();\n     avatar.set("listening");\n   Live microphone for Listening and Recording (optional):\n     const mic = InHereAvatar.createMic(); await mic.start(); avatar.mic = mic;\n   Screen gradient (optional), drawn inside the round screen behind the icon:\n     avatar.gradient = true; avatar.gradientColor = "#81FFAF";\n   Gradient on its own, without the icon:\n     avatar.icon = false;\n   More states from motions: INHERE.importMotion(source) reads motion code, InHereAvatar.addState(motionId) makes it a state.\n   State ids: ' + A.STATES.map(s => s.id).join(', ') + '\n*/\n' + $('src-engine').textContent + '\n' + $('src-avatar').textContent
+  const runtimeSource = () => '/* InHere avatar runtime, v1.1. Designed by HOW+HOW.\n   Load this file, then:\n     const avatar = InHereAvatar.create(canvas, { ink: "#1a1a1a" }).start();\n     avatar.set("listening");\n   Live microphone for Listening and Recording (optional):\n     const mic = InHereAvatar.createMic(); await mic.start(); avatar.mic = mic;\n   Screen gradient (optional), drawn inside the round screen behind the icon:\n     avatar.gradient = true; avatar.gradientColor = "#81FFAF";\n   Offline mode, when the internet is cut off to keep data private. The gradient changes from the green liquid\n   to another palette of the brand\'s Visual Treatment tool, held back from the edge, with a dotted line round the edge of the screen.\n   The states do not change:\n     avatar.offline = true;      (or InHereAvatar.create(canvas, { gradient: true, offline: true }))\n     avatar.offlinePalette = "lilac";      (the default; also "coral", "indigo", "blush")\n   Gradient on its own, without the icon:\n     avatar.icon = false;\n   More states from motions: INHERE.importMotion(source) reads motion code, InHereAvatar.addState(motionId) makes it a state.\n   State ids: ' + A.STATES.map(s => s.id).join(', ') + '\n*/\n' + $('src-engine').textContent + '\n' + $('src-avatar').textContent
     + (lib.sources.length || (A.STATES.some(st => st.added) || Object.keys(savedSet().tuned).length) ? '\n/* Motions imported into the tool, the states added from them (not part of the ten approved states) and their settings */\nInHereAvatar.restore(' + JSON.stringify(savedSet()) + ');\n' : '');
   function readme(o) {
     const lines = A.STATES.map(st => '| ' + st.no + ' | ' + st.name + ' | ' + (st.once ? 'Plays once' : 'Loops') + ' | ' + st.len.toFixed(3) + 's | ' + Math.round(st.len * o.fps) + ' | ' + (st.added && !st.vector ? 'none (drawn straight to the canvas)' : 'lottie/' + X.slug(st) + '.json') + ' |');
     const extra = addedStates().length;
     return ['# InHere avatar states', '', 'Designed by HOW+HOW. Ten states for the InHere device screen, timed exactly as the approved After Effects renders.' + (extra ? ' States 11 onwards (' + extra + ') were added later from imported motions and are not part of the approved set.' : ''), '',
       '## What is here', '', '- `lottie/` one Lottie file per state, ' + o.size + ' px square, ' + o.fps + 'fps. Loops close seamlessly; one-shots hold their last frame.',
-      '- `spec.json` timings, loops, the transition rules between states and the live microphone input.', '- `runtime/inhere-avatar.js` the live states and transitions for a web view or Electron app: `InHereAvatar.create(canvas).start().set("listening")`. Set `avatar.gradient = true` for the soft #81FFAF light inside the round screen, which follows each state.', '',
+      '- `spec.json` timings, loops, the transition rules between states and the live microphone input.', '- `runtime/inhere-avatar.js` the live states and transitions for a web view or Electron app: `InHereAvatar.create(canvas).start().set("listening")`. Set `avatar.gradient = true` for the soft #81FFAF light inside the round screen, which follows each state, and `avatar.offline = true` while the device is in Offline mode (see `gradient` in spec.json).', '',
       '## States', '', '| No. | State | Type | Length | Frames | File |', '|---|---|---|---|---|---|'].concat(lines, ['',
       '## Playing them on the device', '', '- Lottie players that support track mattes are needed for Working (its gaps are inverted alpha mattes): lottie-web, rlottie, ThorVG and Skottie all do.',
       '- Every state is solid ink on ' + (o.bg ? 'a ' + o.bg + ' background' : 'a transparent background') + '. Nothing fades, so the files suit one-colour LED or e-ink screens.',
@@ -4627,13 +4748,15 @@ void main(){
     if (busy) return;
     busy = true; $('go').disabled = true; bar(0);
     const f = FORMATS.find(x => x.v === sel.fmt), all = f.all || sel.scope === 'all';
-    const states = all ? A.STATES : [A.byId(active)], o = { size: sel.size, fps: sel.fps, bg: sel.bg, ink: sel.ink };
+    const states = all ? A.STATES : [A.byId(active)], o = { size: sel.size, fps: sel.fps, bg: sel.bg, ink: sel.ink, offlinePalette: avatar.offlinePalette };
     if (RASTER.includes(sel.fmt)) {
-      o.icon = sel.icon; o.gradient = sel.gradient; o.circle = circleOn();
+      o.icon = sel.icon; o.gradient = sel.gradient; o.offline = sel.gradient && sel.offline ? (avatar.offlinePalette || true) : false; o.circle = circleOn();
       if (!o.icon && !o.gradient) { say('Tick the icon, the gradient or both to export.'); busy = false; $('go').disabled = false; return; }
     }
-    const layersText = !RASTER.includes(sel.fmt) ? '' : o.icon && o.gradient ? ' with the gradient' : o.gradient ? ', gradient only,' : '';
-    const tag = all ? 'All_States' : X.slug(states[0]);
+    const layersText = !RASTER.includes(sel.fmt) ? '' : o.icon && o.gradient ? (o.offline ? ' with the Offline gradient' : ' with the gradient') : o.gradient ? (o.offline ? ', Offline gradient only,' : ', gradient only,') : '';
+    /* Offline exports carry the word in their names, so they sit beside the online ones */
+    const offTag = o.offline ? '_Offline' : '';
+    const tag = (all ? 'All_States' : X.slug(states[0])) + offTag;
     const wait = () => new Promise(r => setTimeout(r, 0));
     try {
       if (sel.fmt === 'spec') { save(JSON.stringify(X.spec(o), null, 2), 'InHere_Avatar_Spec.json', 'application/json'); say('Saved the developer spec.'); }
@@ -4658,9 +4781,9 @@ void main(){
         for (let i = 0; i < states.length; i++) {
           const st = states[i], n = X.framesFor(st, o).times.length;
           const data = await X.mp4(st, o, p => { bar((i + p) / states.length); say('Encoding ' + st.no + ' ' + st.name + ', frame ' + Math.round(p * n) + ' of ' + n + '.'); });
-          files.push({ name: X.slug(st) + '.mp4', data });
+          files.push({ name: X.slug(st) + offTag + '.mp4', data });
         }
-        if (files.length === 1) save(files[0].data, 'InHere_Avatar_' + tag + '.mp4', 'video/mp4'); else save(X.zip(files), 'InHere_Avatar_MP4.zip', 'application/zip');
+        if (files.length === 1) save(files[0].data, 'InHere_Avatar_' + tag + '.mp4', 'video/mp4'); else save(X.zip(files), 'InHere_Avatar_MP4' + offTag + '.zip', 'application/zip');
         say('Saved ' + (files.length === 1 ? 'the MP4' : count(files.length) + ' MP4 files') + layersText + ' on ' + (o.bg === '#000000' ? 'black' : 'white') + '.' + (o.circle ? ' Each starts and ends on the circle.' : '') + ' MP4 has no transparency, so use MOV, PNG or Lottie for that.');
       } else if (sel.fmt === 'mov' || sel.fmt === 'png') {
         /* Long exports go straight to disk where the browser allows it (Chrome and Edge): a single MOV to the
@@ -4673,7 +4796,7 @@ void main(){
         if (canPick) {
           try {
             if (isMov && states.length === 1) fh = await showSaveFilePicker({ suggestedName: 'InHere_Avatar_' + tag + '.mov', types: [{ description: 'QuickTime movie', accept: { 'video/quicktime': ['.mov'] } }] });
-            else if (isMov) fh = await showSaveFilePicker({ suggestedName: 'InHere_Avatar_MOV.zip', types: [{ description: 'Zip archive', accept: { 'application/zip': ['.zip'] } }] });
+            else if (isMov) fh = await showSaveFilePicker({ suggestedName: 'InHere_Avatar_MOV' + offTag + '.zip', types: [{ description: 'Zip archive', accept: { 'application/zip': ['.zip'] } }] });
             else dir = await showDirectoryPicker({ id: 'inhere-export', mode: 'readwrite' });
           } catch (e) {
             if (e && e.name === 'AbortError') { say('Export cancelled.'); bar(0); busy = false; $('go').disabled = false; return; }
@@ -4689,27 +4812,27 @@ void main(){
           const st = states[i], n = X.framesFor(st, o).times.length;
           const prog = p => { bar((i + p) / states.length); say('Rendering ' + st.no + ' ' + st.name + ', frame ' + Math.round(p * n) + ' of ' + n + '.'); };
           if (zipMov) {
-            const name = 'InHere_Avatar_' + X.slug(st) + '.mov';
+            const name = 'InHere_Avatar_' + X.slug(st) + offTag + '.mov';
             if (zs) await zs.entry(name, es => X.movTo(es, st, o, prog));
             else { const cs = X.crcSink(X.memorySink('video/quicktime')), blob = await X.movTo(cs, st, o, prog); movEntries.push({ name, data: blob, crc: cs.crc(), size: cs.size() }); }
           } else if (isMov) {
-            const name = 'InHere_Avatar_' + X.slug(st) + '.mov';
+            const name = 'InHere_Avatar_' + X.slug(st) + offTag + '.mov';
             const sink = fh ? await X.fileSink(fh) : X.memorySink('video/quicktime');
             const blob = await X.movTo(sink, st, o, prog);
             if (blob) save(blob, name, 'video/quicktime');
           } else if (dir) {
-            const sub = await dir.getDirectoryHandle('InHere_Avatar_PNG_' + X.slug(st), { create: true });
+            const sub = await dir.getDirectoryHandle('InHere_Avatar_PNG_' + X.slug(st) + offTag, { create: true });
             frames += await X.pngFrames(st, o, async (name, data) => { const w = await (await sub.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close(); }, prog);
           } else {
             /* without a folder, each state's frames download as their own zip, so no zip grows too large */
             pngFiles = [];
-            await X.pngFrames(st, o, (name, data) => { pngFiles.push({ name: X.slug(st) + '/' + name, data }); }, prog);
+            await X.pngFrames(st, o, (name, data) => { pngFiles.push({ name: X.slug(st) + offTag + '/' + name, data }); }, prog);
             frames += pngFiles.length;
-            save(X.zip(pngFiles), 'InHere_Avatar_PNG_' + X.slug(st) + '.zip', 'application/zip'); pngFiles = [];
+            save(X.zip(pngFiles), 'InHere_Avatar_PNG_' + X.slug(st) + offTag + '.zip', 'application/zip'); pngFiles = [];
           }
         }
         if (zs) { say('Finishing the zip.'); await zs.finish(); }
-        else if (zipMov) { say('Finishing the zip.'); save(X.zip(movEntries), 'InHere_Avatar_MOV.zip', 'application/zip'); }
+        else if (zipMov) { say('Finishing the zip.'); save(X.zip(movEntries), 'InHere_Avatar_MOV' + offTag + '.zip', 'application/zip'); }
         } catch (e) { if (zs) await zs.abort(); throw e; }
         const where = dir ? ' into the folder you chose' : '';
         const circleText = o.circle ? (states.length === 1 ? ' It starts and ends on the circle.' : ' Each starts and ends on the circle, so any can follow any other.') : '';

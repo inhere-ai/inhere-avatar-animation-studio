@@ -14,7 +14,7 @@ Both pages run the same motion engine and avatar runtime, originally designed by
 
 - **States** on the left. The ten approved states are unchanged; states added from motions are listed
   below them, numbered from 11.
-- **Stage** in the middle: icon, gradient, pause, invert, and a live microphone for states that listen.
+- **Stage** in the middle: icon, gradient, offline, pause, invert, and a live microphone for states that listen.
 - **Controls** on the right (fold it away with the arrow). Speed and size work on every state. Each of
   the ten approved states has its own fine controls (Working's pieces and tilt, Listening's swell, Idle's
   breath and squareness, and so on); every one starts at its approved value and **Reset to approved**
@@ -26,6 +26,29 @@ Both pages run the same motion engine and avatar runtime, originally designed by
 - **Export** writes Lottie, MP4, MOV with alpha, PNG frames, the developer spec and the web runtime.
 - Settings are remembered in the browser. **Save tool with these states** (in Import) writes a copy of the
   page with the current states and settings built in.
+
+### The gradient, online and Offline
+
+The gradient is the light inside the round screen, behind the icon. Every state shapes it in its own way
+(a glow at the rim, lights that travel, blooms, waves), and a state added from a motion gets one too. Its
+colours come from the brand's Visual Treatment tool: the online liquid is that tool's Blob in its **Lime**
+palette.
+
+**Offline** is a mode of the whole device: the internet is cut off to keep data private. Tick **Offline**
+on the stage (it brings the gradient with it) and the same light changes its dress, on every state, with
+nothing about the states themselves changing:
+
+- **Colour.** The same Blob in another of the tool's palettes. The dots beside the tick box choose which:
+  Lilac (the default), Coral, Indigo or Blush. The colours are read off the tool's ramp at the same tones
+  the online look takes from Lime, with the palette's own halation tint.
+- **Shape**, because a state is never told by colour alone. The light is held back from the edge of
+  the screen, with nothing drawn round it. The band outside it is left empty, and round the very edge runs
+  a ring of small dots in the brand's offline grey: the line out, cut.
+- **Pace.** Half the speed, and no gloss.
+
+Online and Offline change into one another over 0.7s. The caption carries the word Offline, exports made
+with it ticked carry `_Offline` in their names, and the spec describes both looks under `gradient`. In the
+web runtime: `avatar.gradient = true; avatar.offline = true; avatar.offlinePalette = "lilac";`.
 
 ### Writing a motion
 
