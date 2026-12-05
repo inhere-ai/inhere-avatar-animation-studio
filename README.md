@@ -44,11 +44,15 @@ nothing about the states themselves changing:
 - **Shape**, because a state is never told by colour alone. The light is held back from the edge of
   the screen, with nothing drawn round it. The band outside it is left empty, and round the very edge runs
   a ring of small dots in the brand's offline grey: the line out, cut.
+- **Ring colour.** The dotted rings beside the palette dots choose the colour of that ring: the offline
+  grey (the default), or a colour out of the palette Offline is wearing, as the Visual Treatment tool holds
+  it: its Deep tone, a low tone, the body of the palette, its Bright tone, or the tint its halation bleeds.
+  Change the palette and the choices change with it.
 - **Pace.** Half the speed, and no gloss.
 
 Online and Offline change into one another over 0.7s. The caption carries the word Offline, exports made
 with it ticked carry `_Offline` in their names, and the spec describes both looks under `gradient`. In the
-web runtime: `avatar.gradient = true; avatar.offline = true; avatar.offlinePalette = "lilac";`.
+web runtime: `avatar.gradient = true; avatar.offline = true; avatar.offlinePalette = "lilac"; avatar.offlineRing = "grey";`.
 
 ### Writing a motion
 
