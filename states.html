@@ -87,9 +87,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-o
 .show-side svg { width: 7px; height: 12px; transform: rotate(180deg); }
 .stage.dark .show-side { color: #F6F4F0; border-color: #3A3936; }
 .stage.dark .show-side:hover { background: #33322F; }
-@media (max-width: 1500px) and (min-width: 981px) { .app.has-side .cap { bottom: 74px; } .app.has-side .tools { right: 14px; } }
+@media (max-width: 1500px) and (min-width: 981px) { .app.has-side .cap { bottom: calc(var(--tools-h, 32px) + 42px); } .app.has-side .tools { right: 14px; } }
 /* where the caption and the tick boxes would run into one another along the foot of the stage, the caption steps up */
-@media (min-width: 981px) { .stage.tight .cap { bottom: 74px; } }
+@media (min-width: 981px) { .stage.tight .cap { bottom: calc(var(--tools-h, 32px) + 42px); } }
 
 /* Import view */
 #code { display: block; width: 100%; height: calc(132px * var(--k)); min-height: 64px; resize: vertical; border: 0; border-radius: calc(10px * var(--k)); background: var(--row); color: var(--ink); padding: calc(12px * var(--k)) calc(14px * var(--k)); font: calc(12px * var(--k))/1.5 var(--mono); tab-size: 2; white-space: pre; overflow: auto; }
@@ -165,7 +165,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-o
 .mic[aria-pressed="true"] .lv { display: block; }
 .mic.wait { background: var(--row); color: var(--muted); cursor: progress; }
 .mic.no { background: var(--row); color: var(--muted); }
-.tools { position: absolute; right: 30px; bottom: 31px; display: flex; gap: 6px; }
+.tools { position: absolute; right: 30px; bottom: 31px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 28px); }
 .tools button { appearance: none; border: 0; border-radius: 8px; background: transparent; height: 32px; padding: 0 10px; font: 12px/1 var(--mono); letter-spacing: .02em; text-transform: uppercase; color: var(--muted); cursor: pointer; }
 .tools button:hover { color: var(--ink); background: var(--row); }
 .tools button[aria-pressed="true"] { color: var(--ink); background: #E3E0DA; }
@@ -184,8 +184,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-o
 .tools .pals .pal { width: 14px; height: 14px; padding: 0; border-radius: 50%; flex: none; }
 .tools .pals .pal[aria-checked="true"] { outline: 1.5px solid var(--ink); outline-offset: 2px; }
 .stage.dark .tools .pals .pal[aria-checked="true"] { outline-color: #F6F4F0; }
+/* and the colour of its ring of dots: each choice is drawn as a small dotted ring in that colour */
+.tools .rings { padding-left: 4px; }
+.tools .rings .pal { box-sizing: border-box; background: transparent; border: 2.5px dotted currentColor; }
+.tools .rings .pal:hover { background: transparent; }
 .tools .sep { width: 1px; align-self: center; height: 16px; background: var(--rule); margin: 0 4px; }
 .stage.dark .tools .sep { background: #3A3936; }
+/* on a narrow stage the row takes two lines: the divider would lead the second, so it is hidden but keeps its place */
+.tools.wrapped .sep { visibility: hidden; }
 
 /* The states and the dock share out the height that is left, so added states stay in view until there are
    too many to fit; then the list scrolls. --rows, --more and --head are set as states are added. */
@@ -335,6 +341,7 @@ add({ id: 'my-motion', name: 'My motion', L: 4,
       <button type="button" class="check" id="grad" role="checkbox" aria-checked="false"><span class="box" aria-hidden="true"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.1 7.3 8 2.9" stroke="currentColor" stroke-width="1.5"/></svg></span>Gradient</button>
       <button type="button" class="check" id="offline" role="checkbox" aria-checked="false" title="Offline mode: the internet is cut off to keep data private. The gradient changes to say so."><span class="box" aria-hidden="true"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2 4.1 7.3 8 2.9" stroke="currentColor" stroke-width="1.5"/></svg></span>Offline</button>
       <span class="pals" id="pals" role="radiogroup" aria-label="Offline palette" hidden></span>
+      <span class="pals rings" id="rings" role="radiogroup" aria-label="Colour of the Offline ring of dots" hidden></span>
       <span class="sep" aria-hidden="true"></span>
       <button type="button" id="pause" aria-pressed="false">Pause</button>
       <button type="button" id="invert" aria-pressed="false">Invert</button>
@@ -3350,17 +3357,29 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       const at = tone => { const st = P.stops; let i = 0; while (i < st.length - 2 && tone > st[i + 1][0]) i++; const a = st[i], b = st[i + 1], k = clamp((tone - a[0]) / (b[0] - a[0]), 0, 1), ca = rgb(a[1]), cb = rgb(b[1]); return ca.map((v, j) => v + (cb[j] - v) * k); };
       const cols = OFF_TONES.map(at);
       P.lut = new Float32Array(21); cols.forEach((c, i) => P.lut.set(c, 3 * i));
-      P.tintRgb = new Float32Array(rgb(P.tint));
+      P.tintRgb = new Float32Array(rgb(P.tint)); P.at = at;
       P.css = cols[5].map(v => Math.round(v * 255)).join(',');
       P.hex = cols.map(c => '#' + c.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join(''));
     }
     return P;
   }
+  /* The colour of Offline's ring of dots. Grey is the brand's offline grey. The others come from the Visual
+     Treatment tool, out of whichever palette Offline is wearing: four of its tones (its Deep tone, a low tone,
+     the body of the palette, its Bright tone) and the tint its halation bleeds. */
+  const OFF_RINGS = { grey: null, deep: 0.165, low: 0.21, body: 0.38, bright: 0.64, tint: 'tint' };
+  function offRing(pal, ring, dark) {
+    const P = offPalette(pal), v = OFF_RINGS[ring];
+    if (v === 'tint') return Array.from(P.tintRgb, x => dark ? x + (1 - x) * 0.35 : x);     /* lifted a little on a dark screen, where it would sink */
+    if (typeof v === 'number') return P.at(v);
+    return dark ? [0.522, 0.510, 0.482] : [0.541, 0.529, 0.498];
+  }
+  /* Offline as the drawing code is handed it: true, a palette's name, or { palette, ring } */
+  const offLook = o => !o ? null : typeof o === 'object' ? o : { palette: typeof o === 'string' ? o : null };
   /* how much light a state is showing, 0 to 1: Offline's cut line goes when it goes */
   const presence = g => clamp(Math.max(g.rim || 0, ...(g.lights || []).map(L => L.al || 0), ...(g.blooms || []).map(b => b.al || 0), ...(g.waves || []).map(v => v.al || 0)) / 0.1, 0, 1);
   const LIQUID_FS = `
 uniform vec2 uRes; uniform float uT, uT2, uBlend, uRim, uRimW, uHue, uWarp, uSheen, uMix, uDark, uOff, uPres;
-uniform vec3 uOC[7], uTint;
+uniform vec3 uOC[7], uTint, uCutC;
 uniform vec4 uL[12]; uniform vec4 uB[4]; uniform vec4 uW[2];
 vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}
 vec2 mod289(vec2 x){return x-floor(x*(1./289.))*289.;}
@@ -3430,9 +3449,9 @@ void main(){
  if(uOff>0.){
   /* halation, as the treatment tool has it: where the light is strongest it bleeds the palette's tint */
   col=1.-(1.-col)*(1.-clamp(a*a*uTint*.4*uOff*(.4+.6*uDark),0.,1.));
-  /* round the edge of the screen, a ring of small dots in the offline grey. It goes when the state's light
-     goes (the screen coming on, or off), so a dark screen stays dark. */
-  vec3 cutC=mix(vec3(.541,.529,.498),vec3(.522,.510,.482),uDark);
+  /* round the edge of the screen, a ring of small dots: in the offline grey, or a colour out of the palette
+     (see OFF_RINGS). It goes when the state's light goes (the screen coming on, or off), so a dark screen stays dark. */
+  vec3 cutC=uCutC;
   float nd=60., ua=fract(ang/6.2831853*nd)-.5, re=.966; vec2 q=vec2(ua*6.2831853/nd*re,d0-re);
   float cut=(1.-smoothstep(.0085,.0085+3./uRes.x,length(q)))*uPres;
   col=mix(col,cutC,cut*uOff); a=max(a,cut*.9*uOff);
@@ -3461,11 +3480,11 @@ void main(){
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    const U = {}; ['uRes', 'uT', 'uT2', 'uBlend', 'uRim', 'uRimW', 'uHue', 'uWarp', 'uSheen', 'uMix', 'uDark', 'uOff', 'uPres', 'uOC', 'uTint', 'uL', 'uB', 'uW'].forEach(n => { U[n] = gl.getUniformLocation(prog, n) || gl.getUniformLocation(prog, n + '[0]'); });
+    const U = {}; ['uRes', 'uT', 'uT2', 'uBlend', 'uRim', 'uRimW', 'uHue', 'uWarp', 'uSheen', 'uMix', 'uDark', 'uOff', 'uPres', 'uOC', 'uTint', 'uCutC', 'uL', 'uB', 'uW'].forEach(n => { U[n] = gl.getUniformLocation(prog, n) || gl.getUniformLocation(prog, n + '[0]'); });
     const Lb = new Float32Array(48), Bb = new Float32Array(16), Wb = new Float32Array(8);
     return {
       canvas: cv,
-      render(g, px, t, mix, dark, t2, blend, off, pal) {
+      render(g, px, t, mix, dark, t2, blend, off, pal, ring) {
         if (cv.width !== px) { cv.width = px; cv.height = px; }
         gl.viewport(0, 0, px, px);
         Lb.fill(0); Bb.fill(0); Wb.fill(0);
@@ -3475,7 +3494,7 @@ void main(){
         gl.uniform2f(U.uRes, px, px); gl.uniform1f(U.uT, t); gl.uniform1f(U.uT2, t2 == null ? t : t2); gl.uniform1f(U.uBlend, blend || 0); gl.uniform1f(U.uRim, g.rim || 0); gl.uniform1f(U.uRimW, g.rimW || 0.36);
         gl.uniform1f(U.uHue, g.hue || 0); gl.uniform1f(U.uWarp, g.warp == null ? 1 : g.warp); gl.uniform1f(U.uSheen, g.sheen == null ? 1 : g.sheen);
         gl.uniform1f(U.uMix, mix); gl.uniform1f(U.uDark, dark ? 1 : 0); gl.uniform1f(U.uOff, clamp(+off || 0, 0, 1));
-        const P = offPalette(pal); gl.uniform3fv(U.uOC, P.lut); gl.uniform3fv(U.uTint, P.tintRgb); gl.uniform1f(U.uPres, presence(g));
+        const P = offPalette(pal); gl.uniform3fv(U.uOC, P.lut); gl.uniform3fv(U.uTint, P.tintRgb); gl.uniform3fv(U.uCutC, offRing(pal, ring, dark)); gl.uniform1f(U.uPres, presence(g));
         gl.uniform4fv(U.uL, Lb); gl.uniform4fv(U.uB, Bb); gl.uniform4fv(U.uW, Wb);
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -3485,7 +3504,7 @@ void main(){
   function paintGradient(ctx, g, cx, cy, R, rgb, A, off) {
     if (!g || A <= 0.001) return;
     const R0 = R;
-    const P = off ? offPalette(off === true ? null : off) : null;
+    const look = offLook(off), P = look ? offPalette(look.palette) : null;
     if (P) { R = R0 * 0.835; rgb = P.css; }      /* offline: the palette's main colour, held back from the edge */
     const c = a => 'rgba(' + rgb + ',' + clamp(a, 0, 1).toFixed(4) + ')';
     ctx.save();
@@ -3518,7 +3537,7 @@ void main(){
     ctx.restore();
     if (P) {       /* the cut line of dots round the edge of the screen */
       ctx.save(); ctx.globalAlpha = clamp(A, 0, 1) * presence(g);
-      ctx.fillStyle = 'rgb(138,135,127)';
+      ctx.fillStyle = 'rgb(' + offRing(look.palette, look.ring, false).map(v => Math.round(v * 255)).join(',') + ')';
       for (let i = 0; i < 60; i++) { const a = (i + 0.5) / 60 * TAU; ctx.beginPath(); ctx.arc(cx + R0 * 0.966 * Math.cos(a), cy + R0 * 0.966 * Math.sin(a), R0 * 0.0085, 0, TAU); ctx.fill(); }
       ctx.restore();
     }
@@ -3539,13 +3558,13 @@ void main(){
   let exportLiquid;
   /* Draws a state's gradient behind whatever is already on ctx (size x size), as the live view does */
   function drawGradientLayer(ctx, st, t, size, ink, clock, gOverride, offline) {
-    const g = gOverride || gradientAt(st, t), R = size * 0.495, k = clock || { t1: 7.3 + CALM * (offline ? OFF_PACE : 1) * 0.5 * t, blend: 0 };
+    const g = gOverride || gradientAt(st, t), R = size * 0.495, k = clock || { t1: 7.3 + CALM * (offline ? OFF_PACE : 1) * 0.5 * t, blend: 0 }, look = offLook(offline);
     if (exportLiquid === undefined) exportLiquid = makeLiquid();
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'destination-over';
     if (exportLiquid) {
-      exportLiquid.render(g, Math.max(64, Math.min(1080, Math.round(2 * R))), k.t1, 1, isLight(ink), k.t2, k.blend, offline ? 1 : 0, typeof offline === 'string' ? offline : null);
+      exportLiquid.render(g, Math.max(64, Math.min(1080, Math.round(2 * R))), k.t1, 1, isLight(ink), k.t2, k.blend, look ? 1 : 0, look && look.palette, look && look.ring);
       ctx.drawImage(exportLiquid.canvas, size / 2 - R, size / 2 - R, 2 * R, 2 * R);
-    } else paintGradient(ctx, g, size / 2, size / 2, R, hexRgb('#81FFAF'), 1, offline || false);
+    } else paintGradient(ctx, g, size / 2, size / 2, R, hexRgb('#81FFAF'), 1, look || false);
     ctx.restore();
   }
 
@@ -3775,8 +3794,9 @@ void main(){
     const api = { ink: opts.ink || E.COLORS.ink, paused: false, speed: 1, onChange: null, onTick: null, mic: null,
       gradient: !!opts.gradient, gradientColor: opts.gradientColor || '#81FFAF', icon: opts.icon !== false,
       /* Offline: the internet is cut off to keep data private. The gradient changes its dress to say so; the states do not change.
-         offlinePalette names which of the Visual Treatment tool's palettes it wears: lilac (the default), coral, indigo or blush. */
-      offline: !!opts.offline, offlinePalette: opts.offlinePalette || OFF_DEFAULT };
+         offlinePalette names which of the Visual Treatment tool's palettes it wears: lilac (the default), coral, indigo or blush.
+         offlineRing names the colour of its ring of dots: grey (the default), or deep, low, body, bright or tint, out of that palette. */
+      offline: !!opts.offline, offlinePalette: opts.offlinePalette || OFF_DEFAULT, offlineRing: opts.offlineRing || 'grey' };
     let gMix = api.gradient ? 1 : 0, oMix = api.offline ? 1 : 0, gLast = null, gFade = null, gCur = null, gClock = 7.3, liquid;
     /* Listening and Recording follow the live level while a microphone is attached; everything else, and
        every export, plays the designed loop. */
@@ -3939,9 +3959,9 @@ void main(){
         if (liquid === undefined) liquid = api.liquid === false ? null : makeLiquid();
         if (liquid) {
           const px = Math.max(64, Math.min(640, Math.round(2 * R)));
-          liquid.render(g, px, gClock, gMix, inkLight, undefined, undefined, ease5(oMix), api.offlinePalette);
+          liquid.render(g, px, gClock, gMix, inkLight, undefined, undefined, ease5(oMix), api.offlinePalette, api.offlineRing);
           ctx.drawImage(liquid.canvas, w / 2 - R, h / 2 - R, 2 * R, 2 * R);
-        } else paintGradient(ctx, g, w / 2, h / 2, R, hexRgb(api.gradientColor), gMix, oMix > 0.5 ? (api.offlinePalette || true) : false);
+        } else paintGradient(ctx, g, w / 2, h / 2, R, hexRgb(api.gradientColor), gMix, oMix > 0.5 ? { palette: api.offlinePalette, ring: api.offlineRing } : false);
         ctx.globalCompositeOperation = 'source-over';
       } else { gLast = null; gFade = null; gCur = null; }
     }
@@ -3960,6 +3980,7 @@ void main(){
 
   root.InHereAvatar = { STATES, byId, create, createMic, drawState, polysAt, engineTime, spinAt, FRAME, easeAE, gradientAt, paintGradient, gradientClocks, drawGradientLayer, circleClip, drawPolys,
     offlinePalettes: Object.keys(OFF_PALETTES), offlinePalette: n => { const P = offPalette(n); return { name: OFF_PALETTES[n] ? n : OFF_DEFAULT, colours: P.hex.slice(), tint: P.tint }; },
+    offlineRings: Object.keys(OFF_RINGS), offlineRing: (ring, pal, dark) => ({ name: ring in OFF_RINGS ? ring : 'grey', colour: '#' + offRing(pal, ring, dark).map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('') }),
     addState, removeState, restore, tune, snapshot, LIGHTS: Object.keys(GRAD).filter(k => k !== 'on') };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -4423,9 +4444,10 @@ void main(){
         summary: 'An optional light inside the round screen, behind the icon. Each state shapes it (a glow at the rim, lights that move, blooms and waves). It has two looks, set globally; the states and their timing are the same in both.',
         online: { palette: ['#7d79ab', '#849ad2', '#8dc5ce', '#93dccb', '#81ffaf', '#aff75c', '#d2ff7a'], note: 'The normal setting. A glossy liquid in the colours of the Visual Treatment tool\'s Blob in its Lime palette, reaching in from the edge of the screen.' },
         offline: { palette: AV.offlinePalette(o.offlinePalette).name, colours: AV.offlinePalette(o.offlinePalette).colours, halationTint: AV.offlinePalette(o.offlinePalette).tint, otherPalettes: AV.offlinePalettes.filter(n => n !== AV.offlinePalette(o.offlinePalette).name),
-          lightRadius: 0.835, cutLine: { dots: 60, radius: 0.966, dotRadius: 0.0085, colour: '#8a877f' },
-          note: 'Offline mode: the internet is cut off to keep data private. The same light in another palette of the Visual Treatment tool, held back to 0.835 of the screen radius with no line round it, an empty band outside it and a ring of 60 small dots in the offline grey round the edge. No gloss, and half the pace. A state, not an error. Always pair it with the word Offline.' },
-        change: 'Online and offline change into one another over 0.7s.', runtime: 'avatar.gradient = true; avatar.offline = true; avatar.offlinePalette = "' + AV.offlinePalette(o.offlinePalette).name + '";'
+          lightRadius: 0.835, cutLine: { dots: 60, radius: 0.966, dotRadius: 0.0085, ring: AV.offlineRing(o.offlineRing, o.offlinePalette).name, colour: AV.offlineRing(o.offlineRing, o.offlinePalette).colour,
+            otherRings: AV.offlineRings.filter(n => n !== AV.offlineRing(o.offlineRing).name).map(n => ({ ring: n, colour: AV.offlineRing(n, o.offlinePalette).colour })) },
+          note: 'Offline mode: the internet is cut off to keep data private. The same light in another palette of the Visual Treatment tool, held back to 0.835 of the screen radius with no line round it, an empty band outside it and a ring of 60 small dots round the edge, in the offline grey or a colour out of the palette (its Deep tone, a low tone, its body, its Bright tone or its halation tint). No gloss, and half the pace. A state, not an error. Always pair it with the word Offline.' },
+        change: 'Online and offline change into one another over 0.7s.', runtime: 'avatar.gradient = true; avatar.offline = true; avatar.offlinePalette = "' + AV.offlinePalette(o.offlinePalette).name + '"; avatar.offlineRing = "' + AV.offlineRing(o.offlineRing).name + '";'
       },
       states: AV.STATES.map(st => ({
         id: st.id, number: st.no, name: st.name, type: st.once ? 'one-shot' : 'loop',
@@ -4597,7 +4619,7 @@ void main(){
   };
   /* The caption and the tick boxes share the foot of the stage. Lifting the caption does not change how wide either is, so this settles at once. */
   const capEl = document.querySelector('.cap'), toolsEl = document.querySelector('.tools');
-  const fitCap = () => stage.classList.toggle('tight', capEl.getBoundingClientRect().right + 16 > toolsEl.getBoundingClientRect().left);
+  const fitCap = () => { stage.style.setProperty('--tools-h', toolsEl.offsetHeight + 'px'); toolsEl.classList.toggle('wrapped', toolsEl.offsetHeight > 44); stage.classList.toggle('tight', capEl.getBoundingClientRect().right + 16 > toolsEl.getBoundingClientRect().left); };
   if (window.ResizeObserver) { const ro = new ResizeObserver(fitCap); ro.observe(stage); ro.observe(capEl); ro.observe(toolsEl); } else addEventListener('resize', fitCap);
   fitCap();
   const pauseBtn = $('pause');
@@ -4607,9 +4629,24 @@ void main(){
   gradBtn.addEventListener('click', () => setLayer('gradient', !avatar.gradient));
   const offBtn = $('offline');
   offBtn.addEventListener('click', () => setLayer('offline', !avatar.offline));
+  /* the colour of Offline's ring of dots: the offline grey, or a colour out of the palette it is wearing */
+  const ringsEl = $('rings'), RING_NAMES = { grey: 'offline grey', deep: 'deep tone', low: 'low tone', body: 'body', bright: 'bright tone', tint: 'halation tint' };
+  const setRing = n => { avatar.offlineRing = n; ringsEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === n))); };
+  A.offlineRings.forEach(n => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pal'; b.dataset.v = n; b.setAttribute('role', 'radio');
+    b.addEventListener('click', () => setRing(n)); ringsEl.appendChild(b);
+  });
+  /* the choices take their colours from the palette, so they are painted again when it changes */
+  const paintRings = () => ringsEl.querySelectorAll('button').forEach(b => {
+    const n = b.dataset.v, c = A.offlineRing(n, avatar.offlinePalette).colour, pal = A.offlinePalette(avatar.offlinePalette).name;
+    b.style.color = c; b.title = 'Ring of dots: ' + (n === 'grey' ? RING_NAMES.grey : pal[0].toUpperCase() + pal.slice(1) + '\'s ' + RING_NAMES[n]) + ', ' + c;
+    b.setAttribute('aria-label', b.title);
+  });
+  setRing(avatar.offlineRing);
   /* which of the Visual Treatment tool's palettes Offline wears */
   const palsEl = $('pals');
-  const setPalette = n => { avatar.offlinePalette = n; palsEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === n))); };
+  const setPalette = n => { avatar.offlinePalette = n; palsEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === n))); paintRings(); };
   A.offlinePalettes.forEach(n => {
     const b = document.createElement('button'), c = A.offlinePalette(n).colours, name = n[0].toUpperCase() + n.slice(1);
     b.type = 'button'; b.className = 'pal'; b.dataset.v = n; b.title = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name + ' palette');
@@ -4694,7 +4731,7 @@ void main(){
     if (k === 'icon') { avatar.icon = on; iconBtn.setAttribute('aria-checked', String(on)); }
     else if (k === 'offline') {
       /* Offline is a mode of the whole device, shown by the gradient: turning it on brings the gradient with it */
-      avatar.offline = on; offBtn.setAttribute('aria-checked', String(on)); palsEl.hidden = !on;
+      avatar.offline = on; offBtn.setAttribute('aria-checked', String(on)); palsEl.hidden = ringsEl.hidden = !on;
       if (on && !avatar.gradient) { avatar.gradient = sel.gradient = true; gradBtn.setAttribute('aria-checked', 'true'); }
     }
     else { avatar.gradient = on; gradBtn.setAttribute('aria-checked', String(on)); }
@@ -4728,7 +4765,7 @@ void main(){
   };
   /* The runtime carries any imported motions with it and adds their states as it loads */
   const addedStates = () => A.STATES.filter(st => st.added);
-  const runtimeSource = () => '/* InHere avatar runtime, v1.1. Designed by HOW+HOW.\n   Load this file, then:\n     const avatar = InHereAvatar.create(canvas, { ink: "#1a1a1a" }).start();\n     avatar.set("listening");\n   Live microphone for Listening and Recording (optional):\n     const mic = InHereAvatar.createMic(); await mic.start(); avatar.mic = mic;\n   Screen gradient (optional), drawn inside the round screen behind the icon:\n     avatar.gradient = true; avatar.gradientColor = "#81FFAF";\n   Offline mode, when the internet is cut off to keep data private. The gradient changes from the green liquid\n   to another palette of the brand\'s Visual Treatment tool, held back from the edge, with a dotted line round the edge of the screen.\n   The states do not change:\n     avatar.offline = true;      (or InHereAvatar.create(canvas, { gradient: true, offline: true }))\n     avatar.offlinePalette = "lilac";      (the default; also "coral", "indigo", "blush")\n   Gradient on its own, without the icon:\n     avatar.icon = false;\n   More states from motions: INHERE.importMotion(source) reads motion code, InHereAvatar.addState(motionId) makes it a state.\n   State ids: ' + A.STATES.map(s => s.id).join(', ') + '\n*/\n' + $('src-engine').textContent + '\n' + $('src-avatar').textContent
+  const runtimeSource = () => '/* InHere avatar runtime, v1.1. Designed by HOW+HOW.\n   Load this file, then:\n     const avatar = InHereAvatar.create(canvas, { ink: "#1a1a1a" }).start();\n     avatar.set("listening");\n   Live microphone for Listening and Recording (optional):\n     const mic = InHereAvatar.createMic(); await mic.start(); avatar.mic = mic;\n   Screen gradient (optional), drawn inside the round screen behind the icon:\n     avatar.gradient = true; avatar.gradientColor = "#81FFAF";\n   Offline mode, when the internet is cut off to keep data private. The gradient changes from the green liquid\n   to another palette of the brand\'s Visual Treatment tool, held back from the edge, with a dotted line round the edge of the screen.\n   The states do not change:\n     avatar.offline = true;      (or InHereAvatar.create(canvas, { gradient: true, offline: true }))\n     avatar.offlinePalette = "lilac";      (the default; also "coral", "indigo", "blush")\n     avatar.offlineRing = "grey";      (the ring of dots; or out of the palette: "deep", "low", "body", "bright", "tint")\n   Gradient on its own, without the icon:\n     avatar.icon = false;\n   More states from motions: INHERE.importMotion(source) reads motion code, InHereAvatar.addState(motionId) makes it a state.\n   State ids: ' + A.STATES.map(s => s.id).join(', ') + '\n*/\n' + $('src-engine').textContent + '\n' + $('src-avatar').textContent
     + (lib.sources.length || (A.STATES.some(st => st.added) || Object.keys(savedSet().tuned).length) ? '\n/* Motions imported into the tool, the states added from them (not part of the ten approved states) and their settings */\nInHereAvatar.restore(' + JSON.stringify(savedSet()) + ');\n' : '');
   function readme(o) {
     const lines = A.STATES.map(st => '| ' + st.no + ' | ' + st.name + ' | ' + (st.once ? 'Plays once' : 'Loops') + ' | ' + st.len.toFixed(3) + 's | ' + Math.round(st.len * o.fps) + ' | ' + (st.added && !st.vector ? 'none (drawn straight to the canvas)' : 'lottie/' + X.slug(st) + '.json') + ' |');
@@ -4748,9 +4785,9 @@ void main(){
     if (busy) return;
     busy = true; $('go').disabled = true; bar(0);
     const f = FORMATS.find(x => x.v === sel.fmt), all = f.all || sel.scope === 'all';
-    const states = all ? A.STATES : [A.byId(active)], o = { size: sel.size, fps: sel.fps, bg: sel.bg, ink: sel.ink, offlinePalette: avatar.offlinePalette };
+    const states = all ? A.STATES : [A.byId(active)], o = { size: sel.size, fps: sel.fps, bg: sel.bg, ink: sel.ink, offlinePalette: avatar.offlinePalette, offlineRing: avatar.offlineRing };
     if (RASTER.includes(sel.fmt)) {
-      o.icon = sel.icon; o.gradient = sel.gradient; o.offline = sel.gradient && sel.offline ? (avatar.offlinePalette || true) : false; o.circle = circleOn();
+      o.icon = sel.icon; o.gradient = sel.gradient; o.offline = sel.gradient && sel.offline ? { palette: avatar.offlinePalette, ring: avatar.offlineRing } : false; o.circle = circleOn();
       if (!o.icon && !o.gradient) { say('Tick the icon, the gradient or both to export.'); busy = false; $('go').disabled = false; return; }
     }
     const layersText = !RASTER.includes(sel.fmt) ? '' : o.icon && o.gradient ? (o.offline ? ' with the Offline gradient' : ' with the gradient') : o.gradient ? (o.offline ? ', Offline gradient only,' : ', gradient only,') : '';
