@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Liquid avatar · equivalence check</title>
+<style>
+  body { margin: 24px; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; color: #1a1a1a; background: #fff; }
+  h1 { font-size: 16px; margin: 0 0 4px; } p { color: #6c6b66; margin: 0 0 14px; max-width: 760px; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; } td, th { padding: 3px 12px 3px 0; text-align: left; }
+  th { color: #6c6b66; font-weight: 500; } .ok { color: #2f8a4c; } .bad { color: #c0392b; font-weight: 600; }
+  #verdict { font-size: 15px; font-weight: 600; margin: 14px 0; } canvas { margin-top: 10px; max-width: 100%; }
+</style></head>
+<body>
+<h1>Liquid avatar · equivalence check</h1>
+<p>At rest, the liquid avatar must look exactly like the engine's own drawing (states.html), which for the nine approved
+states is the approved drawing. This page draws every state at six moments twice: with the engine's own drawing, and
+with the liquid ink shader fed the same marks. Then it compares them pixel by pixel at 360 px. Edges differ by
+antialiasing only; a state fails if the difference passes 3% of its ink or more than 60 pixels are off by more than
+half. Below the table: Working (twice), Idle and Recording, engine left, liquid right.</p>
+<div id="verdict">Running…</div>
+<table id="t"><tr><th>#</th><th>state</th><th>difference / ink</th><th>pixels off by &gt; ½</th><th>largest</th><th></th></tr></table>
+<canvas id="show"></canvas>
+<script src="states-runtime.js"></script>
+<script src="liquid-avatar.js"></script>
+<script>
+(function () {
+  const A = InHereAvatar, L = InHereLiquid, px = 360, tbl = document.getElementById('t'), verdict = document.getElementById('verdict');
+  const R = L.inkRenderer();
+  if (!R) { verdict.textContent = 'This browser has no WebGL2, so the liquid ink cannot be drawn here.'; verdict.className = 'bad'; document.title = 'done'; return; }
+  const show = document.getElementById('show'); show.width = px * 4; show.height = px * 2; const sctx = show.getContext('2d');
+  sctx.fillStyle = '#fff'; sctx.fillRect(0, 0, show.width, show.height);
+  function native(st, t) { const c = document.createElement('canvas'); c.width = c.height = px; A.drawState(c.getContext('2d'), st, t, px, px, '#000', 0, 0); return c; }
+  function liquid(st, t) {
+    const m = L.marksAt(st, t), all = m.main.concat(m.trim).filter(x => !x.empty);
+    const pieces = all.filter(x => x.gap > 0).sort((a, b) => a.z - b.z), rest = all.filter(x => !(x.gap > 0));
+    const cv = R.draw(rest.concat(pieces).map(x => L.pack(x.d, x.gap, 0)), px, { ink: [0, 0, 0, 1] });
+    const c = document.createElement('canvas'); c.width = c.height = px; c.getContext('2d').drawImage(cv, 0, cv.height - px, px, px, 0, 0, px, px); return c;
+  }
+  function alphaOf(c) { const d = c.getContext('2d').getImageData(0, 0, px, px).data, a = new Float32Array(px * px); for (let i = 0; i < a.length; i++) a[i] = d[4 * i + 3] / 255; return a; }
+  let shown = 0, fails = 0;
+  for (const st of A.STATES) {
+    let sum = 0, mx = 0, area = 0, bad = 0;
+    for (const f of [0.07, 0.23, 0.41, 0.58, 0.77, 0.93]) {
+      const t = st.len * f, nc = native(st, t), lc = liquid(st, t), a = alphaOf(nc), b = alphaOf(lc);
+      for (let i = 0; i < a.length; i++) { const e = Math.abs(a[i] - b[i]); sum += e; area += a[i]; if (e > 0.5) bad++; if (e > mx) mx = e; }
+      if (st.id === 'working' && shown < 2) { sctx.drawImage(nc, shown * 2 * px, 0); sctx.drawImage(lc, shown * 2 * px + px, 0); shown++; }
+      if (st.id === 'idle' && f === 0.41) { sctx.drawImage(nc, 0, px); sctx.drawImage(lc, px, px); }
+      if (st.id === 'recording' && f === 0.41) { sctx.drawImage(nc, 2 * px, px); sctx.drawImage(lc, 3 * px, px); }
+    }
+    const rel = area ? sum / area : 0, ok = rel < 0.03 && bad <= 60;
+    if (!ok) fails++;
+    const tr = document.createElement('tr');
+    [st.no, st.id, (100 * rel).toFixed(2) + '%', bad, mx.toFixed(2), ok ? 'ok' : 'FAIL'].forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i === 5) td.className = ok ? 'ok' : 'bad'; tr.appendChild(td); });
+    tbl.appendChild(tr);
+  }
+  verdict.textContent = fails ? fails + ' of ' + A.STATES.length + ' states differ from the engine\'s own drawing.' : 'All ' + A.STATES.length + ' states match the engine\'s own drawing.';
+  verdict.className = fails ? 'bad' : 'ok';
+  document.title = 'done';
+})();
+</script>
+</body></html>

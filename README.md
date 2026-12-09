@@ -5,20 +5,24 @@ self-contained HTML page: open it in Chrome, Edge or Safari, no build step and n
 
 | Page | What it is for |
 |---|---|
-| `index.html` | **Motion Lab.** Each of the ten approved states as a short, editable JavaScript snippet with a live preview and a collapsible code panel. |
-| `states.html` | **Avatar States.** The ten approved states plus any number of added ones, with the transitions between them, the screen gradient, a Controls panel, motion import, and every export (Lottie, MP4, MOV, PNG, spec, web runtime). |
+| `index.html` | **Motion Lab.** Each of the ten approved states as a short, editable JavaScript snippet with a live preview and a collapsible code panel. It carries its own copy of the engine from before Recording became the ring of ticks, so its Recording is still the Microphone. |
+| `states.html` | **Avatar States.** The fifteen states of the liquid avatar (the ten core states, with Recording as the ring of ticks, and five orb states) plus any number of added ones, with the transitions between them, the screen gradient, a Controls panel, motion import, and every export (Lottie, MP4, MOV, PNG, spec, web runtime). |
+| `avatar-system/index.html` | **Liquid avatar system.** One avatar for the device's front display and the app (sidebar icon, companion over the chat, status chip), driven by system status. Its fifteen states each stand for one status of the system, and every change of state flows like a liquid. See [`avatar-system/README.md`](avatar-system/README.md). |
 
-Both pages run the same motion engine and avatar runtime, originally designed by [HOW+HOW](https://how.studio).
+Avatar States and the liquid avatar run the same motion engine and avatar runtime (the avatar's
+`states-runtime.js` is generated from `states.html`); Motion Lab runs an earlier copy of it. The engine and
+runtime were originally designed by [HOW+HOW](https://how.studio).
 
 ## Avatar States (`states.html`)
 
-- **States** on the left. The ten approved states are unchanged; states added from motions are listed
-  below them, numbered from 11.
+- **States** on the left: the same fifteen, in the same order, as the liquid avatar. The ten core states
+  come first; nine are the approved set, unchanged, and Recording is now the ring of ticks (below). The
+  five orb states follow as 11 to 15, and any state you add from a motion comes after them.
 - **Stage** in the middle: icon, gradient, offline, pause, invert, and a live microphone for states that listen.
 - **Controls** on the right (fold it away with the arrow). Speed and size work on every state. Each of
-  the ten approved states has its own fine controls (Working's pieces and tilt, Listening's swell, Idle's
-  breath and squareness, and so on); every one starts at its approved value and **Reset to approved**
-  brings it back exactly. A state added from a motion shows that motion's parameters and its gradient.
+  the ten core states has its own fine controls (Working's pieces and tilt, Listening's swell, Recording's
+  dot and ticks, Idle's breath and squareness, and so on); every one starts at its designed value and
+  **Reset to approved** brings it back exactly. A state added from a motion shows that motion's parameters and its gradient.
   The **Code** tab shows the source behind the state; an imported source can be edited there and applied.
 - **Import motion** reads motion source (paste, choose or drop a `.js` or `.html` file) and turns each
   motion into a state. It also reads Motion Lab snippets from `index.html`, so a state tuned there can be
@@ -26,6 +30,28 @@ Both pages run the same motion engine and avatar runtime, originally designed by
 - **Export** writes Lottie, MP4, MOV with alpha, PNG frames, the developer spec and the web runtime.
 - Settings are remembered in the browser. **Save tool with these states** (in Import) writes a copy of the
   page with the current states and settings built in.
+
+### Recording: a ring of ticks
+
+Recording follows the InHere Motion Kit V3 concept (Figma *Inhere - Brand Guidelines*, page 5 Avatar,
+Further Experiments), measured off its render frame by frame and built into the engine as motion `rec-ring`
+(06G). A dot in the middle swells with the voice. Round it, twelve small dots at the hours turn into soft
+squares one by one, clockwise from the top, so the ring fills like a clock face over 10.2 s and empties the
+same way round over the next 10.2 s. Its fine controls are the dot's size, how much it swells with the
+voice, and the ticks' size. Its light fills the rim with the ring, with a brighter light gliding round
+where the ticks are changing.
+
+The Microphone it replaces stays in the engine as motion 06F: add it in **Import motion** to compare. It
+keeps its own controls and the pace it had as Recording.
+
+### The orb states
+
+Five of the nine orb states are states 11 to 15: Working (several tasks at once), Searching, Listening
+(transcribing a recording), Solving (arranging the calendar) and Weaving (updating memory), one for each
+status of the system they stand for in the liquid avatar. Connecting, Composing, Breathing and Shaping are
+no longer states, but their motions stay in the library: **Import motion** can add any of them back. A set
+this browser saved before the change comes back with your own additions and tuning, but without those four
+and without any tuning of the old Recording.
 
 ### The gradient, online and Offline
 
@@ -97,7 +123,7 @@ clockwise from the top (up to 0.5s); the new picture's shapes peel out of it the
 
 | File | What it holds |
 |---|---|
-| `orb-states.js` | Nine states (Working, Searching, Listening, Solving, Connecting, Weaving, Composing, Breathing, Shaping) whose movement comes from thinking-orbs and which are made of the avatar's own parts. Each starts and ends on the dot and opens and closes with the same peel every change of state uses. Ten main marks: round in front and soft-square behind, Speaking's upright capsules where the library draws bands, links as thick as the dots they join, with paths and lattice as trim. Built into `states.html` as states 11 to 19. |
+| `orb-states.js` | Nine states (Working, Searching, Listening, Solving, Connecting, Weaving, Composing, Breathing, Shaping) whose movement comes from thinking-orbs and which are made of the avatar's own parts. Each starts and ends on the dot and opens and closes with the same peel every change of state uses. Ten main marks: round in front and soft-square behind, Speaking's upright capsules where the library draws bands, links as thick as the dots they join, with paths and lattice as trim. Built into `states.html`: Working, Searching, Listening, Solving and Weaving are states 11 to 15; the other four wait in the library. |
 | `orb-lattice.js` | An earlier study of the same nine: the library's whole figure (a globe of 26, a cube of 26) in bold marks. Richer pictures, but they do not share a frame with the rest. Ready to add in Import, to compare. |
 | `thinking-orbs.js` | The same nine in the library's own look (hundreds of fine dots), adapted only as far as this engine needs: exact loops, and greys turned into dot size. Ready to add in Import, to compare. |
 
@@ -109,6 +135,8 @@ After editing a motion file, import it again in `states.html` (states from it up
 - The avatar, its ten approved states, the motion engine and the Avatar States tool were designed by
   [HOW+HOW](https://how.studio). The Motion Lab shell and the later additions to the states tool (motion
   import, added states, Controls, the orb states) are not part of the approved set.
+- Recording's ring of ticks is the InHere Motion Kit V3 concept (Figma *Inhere - Brand Guidelines*,
+  Avatar, Further Experiments), rebuilt in the engine; it replaces the approved Microphone.
 - The orb movements come from [thinking-orbs](https://github.com/Jakubantalik/thinking-orbs) by Jakub
   Antalik, MIT licensed. Its notice is carried in both files under `motions/`.
 - `states.html` bundles [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) by Vanilagy, MIT licensed.
