@@ -46,14 +46,18 @@
   function circleInto(d, x, y, R) { d.fill(0); d[X] = x; d[Y] = y; d[SX] = d[SY] = 1; d[BX] = d[BY] = d[RR] = d[SA] = R; d[SN] = 2; }
 
   /* A state's picture at time t as drops: the main marks (which take part in changes) and the trim. Zero-size
-     marks are kept (flagged empty) so mark j is the same mark from one frame to the next. */
+     marks are kept (flagged empty) so mark j is the same mark from one frame to the next. A mark with no place or
+     size (a NaN or an endless number in a motion's picture) is left out, as the runtime's light leaves it out (massOf):
+     the shader would take it as a drop of NaN, which spoils the ink around it. Its drop goes as any mark's does that
+     leaves the picture, and comes back with it (see remap and reconcile). */
+  const markOk = (d, gap, z) => { for (let i = 0; i < NP; i++) if (!Number.isFinite(d[i])) return false; return Number.isFinite(gap) && Number.isFinite(z); };
   function marksAt(st, t) {
     const rec = E.record(st.draw, AV.engineTime(st, t)), k = FRAME * st.scale, spin = AV.spinAt(st, t);
     const c = Math.cos(spin), s = Math.sin(spin), main = [], trim = [];
     const tx = (x, y) => (x * c - y * s) * k, ty = (x, y) => (x * s + y * c) * k;
     for (const p of rec) {
       const out = p.trim ? trim : main;
-      if (p.k === 'pieces') { for (const el of p.els) out.push(pieceMark(el, p.gap || 0, k, c, s, spin)); continue; }
+      if (p.k === 'pieces') { for (const el of p.els) { const m = pieceMark(el, p.gap || 0, k, c, s, spin); if (markOk(m.d, m.gap, m.z)) out.push(m); } continue; }
       const d = new Float64Array(NP); let empty = false;
       d[SX] = d[SY] = 1; d[SN] = 2;
       if (p.k === 'dot') {
@@ -78,7 +82,7 @@
         d[X] = tx(mx, my); d[Y] = ty(mx, my); d[TH] = Math.atan2(p.y2 - p.y1, p.x2 - p.x1) + spin;
         d[BX] = L / 2 + W / 2; d[BY] = d[RR] = d[SA] = W / 2;
       } else continue;
-      out.push({ d, gap: 0, z: 0, empty });
+      if (markOk(d, 0, 0)) out.push({ d, gap: 0, z: 0, empty });
     }
     return { main, trim };
   }
@@ -195,7 +199,8 @@ void main() {
      a wave that does not reach out of the centre, an entry that is not one at all (null, say) or that cannot be read (entriesOf), and one with a number
      of a million or more: a cut-off well inside the shader's floats (a number past about 3.4e38 reaches the shader as
      infinite, and a wave given two of them blanked the whole light under SwiftShader), as no light needs one so big. A
-     bloom's stretch is 1 where it gives none. */
+     bloom's stretch is 1 where it gives none (or 0); one given but not a number (NaN, or one entriesOf cannot read)
+     leaves the bloom out, as any other number of it would, rather than drawing it round. */
   const BLOOM_BUF = new Float32Array(16), WAVE_BUF = new Float32Array(8);
   const numOk = x => typeof x !== 'bigint' && typeof x !== 'symbol' && Math.abs(x) < 1e6;     // a number, and one the shader's floats hold with room to spare
   /* a list's entries, each read once into a copy of the numbers it is drawn from, as the runtime's entryIn reads it: a
@@ -206,7 +211,7 @@ void main() {
     if (!o || typeof o !== 'object') return null;
     try { const c = {}; for (const q of ENTRY[k]) { const v = o[q]; if (v !== undefined) c[q] = v === null || typeof v === 'number' || typeof v === 'string' ? v : NaN; } return c; } catch (e) { return null; }
   }).filter(Boolean);
-  const bloomOk = b => !!b && numOk(b.r) && b.r > 0 && numOk(b.al) && numOk(b.sx || 1) && numOk(b.sy || 1);
+  const bloomOk = b => !!b && numOk(b.r) && b.r > 0 && numOk(b.al) && (b.sx == null || numOk(b.sx)) && (b.sy == null || numOk(b.sy));   // a stretch left out (or 0) is 1; one that cannot be read leaves the bloom out
   const waveOk = v => !!v && numOk(v.r) && numOk(v.w) && v.w > 0 && +v.r + +v.w > 0 && numOk(v.al);
   const packBlooms = bs => {
     BLOOM_BUF.fill(0);
@@ -639,7 +644,8 @@ void main() {
        integral, worked out from the time since, so it is the same at any frame rate. Over the stop the clock moves
        on half of it, so near the one-shot's end the stop is shortened to land on the end at most. */
     const HALT = 0.15;
-    const halt = p => { const tau = Math.min(HALT, 2 * Math.max(0, p.st.len - p.clock)); if (tau > 0) p.halt = { t0: now, c0: p.clock, tau }; else p.frozen = true; };
+    /* (the pictures a moment either side, read for this frame on the clock as it ran, are read again on the eased one) */
+    const halt = p => { const tau = Math.min(HALT, 2 * Math.max(0, p.st.len - p.clock)); if (tau > 0) p.halt = { t0: now, c0: p.clock, tau }; else p.frozen = true; p.nStamp = -1; p.back = {}; };
     const halted = (h, t) => { const s = Math.min(t - h.t0, h.tau), u = s / h.tau; return h.c0 + (s <= 0 ? s : s - h.tau * u * u * u * u * (u * (u - 3) + 2.5)); };
     function marksOf(p) { if (p.stamp !== frameNo) { p.m = live(p.st, p.clock, () => marksAt(p.st, p.clock)); p.stamp = frameNo; } return p.m; }
     /* The picture a moment later (or, at the very end of a loop or one-shot, a moment before), to read a target's
@@ -924,14 +930,17 @@ void main() {
     const xy = d => [d[X], d[Y]];
     const farFrom = (ds, r) => { let m = 0; for (const d of ds) m = Math.max(m, Math.hypot(d[X], d[Y]) + Math.abs(radius(d) - r)); return m; };
     /* 'change' (and onChange) is told of each new state once, and once more when the screen goes dark after
-       Turn off: a change landing, or starting again, is not news */
-    let told = null;
+       Turn off: a change landing, or starting again, is not news. A listener that changes the state as it hears of
+       one (set() from inside it) has the new state told at once, to every listener; the old one then goes no
+       further, so the listeners after it hear the states in order, ending with the one it shows. */
+    let told = null, tells = 0;
     function notify() {
       const s = av.state(), key = plan || cur ? s : 'blank';
       if (key === told) return;
       told = key;
+      const n = ++tells;
       if (av.onChange) call(av.onChange, s, av);
-      emit('change', s);
+      for (const f of (fns.change || []).slice()) { if (tells !== n) break; call(f, s); }
     }
     av.state = () => plan ? (plan.mode === 'vanish' ? 'on' : plan.B.id) : cur ? cur.st.id : 'off';
 
@@ -983,23 +992,45 @@ void main() {
       if (plan) lightTo(plan);     // (Turn on on an empty screen has begun already, light and all)
       notify();
     }
-    function planDirect(A, B, FB) {
-      const p = newPlay(B, 0, !!B.once); plan.mode = 'direct'; plan.play = p; cur = p;
+    /* What begin() will make of a change that waits to begin, for info(): worked out the same way, from the picture
+       showing now (with a live microphone the new state's first picture is read again as the change begins, so the
+       length can then differ a little). Null for Turn on on an empty screen, which begins at once. */
+    function preview(P) {
+      const was = P.was, leaving = was ? was.B : cur ? cur.st : null, scaleA = leaving ? leaving.scale : 1, B = P.B, A = mains(), mode = modeOf(B, was);
+      if (mode === 'vanish') { if (!A.length) return null; const dur = gatherEnd(gatherTimes(A, HUB * scaleA)) + T.vanish; return { mode, dur, clock: -dur }; }
+      const FB = live(B, 0, () => marksAt(B, 0));
+      if (mode === 'hub') { const t2 = gatherEnd(gatherTimes(A, HUB * scaleA), true), dur = t2 + budTime(FB.main, B); return { mode, dur, clock: B.once ? -dur : -t2 }; }
+      const dur = mode === 'direct' ? T.direct + directTimes(A, FB).last : T.grow + growTimes(FB.main).last;
+      return { mode, dur, clock: B.once ? -dur : 0 };
+    }
+    /* When each drop sets off, worked out from the picture showing (the change's plan follows it, and so does info()
+       for a change that has still to begin, see preview): drop to drop, clockwise from the top; but a drop on its way
+       to become the dot (a change through the dot cut short) goes first, or it would swell on in the middle while the
+       others set off */
+    function directTimes(A, FB) {
       const match = hungarian(A.map(s => FB.main.map(m => Math.hypot(s.cur[X] - m.d[X], s.cur[Y] - m.d[Y]))));
       const rank = sweepRank(A.map(s => xy(s.cur)), A.map((s, i) => xy(FB.main[match[i]].d))), step = pace(T.stagger, A.length);
-      let last = 0;
-      /* clockwise from the top; but a drop on its way to become the dot (a change through the dot cut short) goes first,
-         or it would swell on in the middle while the others set off */
-      A.forEach((s, i) => { const dl = s.tg && s.tg.k === 'hub' && s.tg.r > HUB * 0.8 ? 0 : rank[i] * step, tg = MARK(p, 'main', match[i]); last = Math.max(last, dl); at(now + dl, () => retarget(s, tg, SPRINGS.direct), tg); });
-      plan.dur = T.direct + last;
+      const dl = A.map((s, i) => s.tg && s.tg.k === 'hub' && s.tg.r > HUB * 0.8 ? 0 : rank[i] * step);
+      return { match, dl, last: latest(dl) };
+    }
+    /* growing on an empty screen, clockwise from the top */
+    function growTimes(m) {
+      const rank = sweepRank(m.map(it => xy(it.d))), step = pace(T.stagger, m.length), dl = m.map((it, j) => rank[j] * step);
+      return { dl, last: latest(dl) };
+    }
+    const latest = dl => { let last = 0; for (const d of dl) last = Math.max(last, d); return last; };
+    function planDirect(A, B, FB) {
+      const p = newPlay(B, 0, !!B.once); plan.mode = 'direct'; plan.play = p; cur = p;
+      const D = directTimes(A, FB);
+      A.forEach((s, i) => { const tg = MARK(p, 'main', D.match[i]); at(now + D.dl[i], () => retarget(s, tg, SPRINGS.direct), tg); });
+      plan.dur = T.direct + D.last;
       growTrims(p, plan.dur);
     }
     function planGrow(B) {
       const p = newPlay(B, 0, !!B.once); plan.mode = 'grow'; plan.play = p; cur = p;
-      const m = marksOf(p).main, rank = sweepRank(m.map(it => xy(it.d))), step = pace(T.stagger, m.length);
-      let last = 0;
-      m.forEach((it, j) => { const s = makeSlot('main', POINT(0, 0)), dl = rank[j] * step, tg = MARK(p, 'main', j); last = Math.max(last, dl); at(now + dl, () => retarget(s, tg, SPRINGS.grow), tg); });
-      plan.dur = T.grow + last;
+      const m = marksOf(p).main, G = growTimes(m);
+      m.forEach((it, j) => { const s = makeSlot('main', POINT(0, 0)), tg = MARK(p, 'main', j); at(now + G.dl[j], () => retarget(s, tg, SPRINGS.grow), tg); });
+      plan.dur = T.grow + G.last;
       growTrims(p, plan.dur);
     }
     /* The dot is what covers the centre while the others pour in, so the drop that becomes it has to go on covering
@@ -1030,15 +1061,41 @@ void main() {
     /* the old picture into the dot: clockwise from the top, quicker for a picture already close to it. Returns when the
        next step can begin: as the old picture lands (land, for the new picture to bud out), or at the end of its time */
     function gather(A, r, land) {
-      const n = A.length, g1 = T.gather * clamp(farFrom(A.map(s => s.cur), r) / 0.08, 0.2, 1);
-      const rank = sweepRank(A.map(s => xy(s.cur)), null, A.map(s => radius(s.cur) >= r * INNER)), step = pace(T.sweep, n) * g1 / T.gather;
+      const G = gatherTimes(A, r), { n, g1, own, dist, core, dl } = G;
       const sp = { w: SPRINGS.gather.w * clamp(T.gather / g1, 1, 2), z: SPRINGS.gather.z, lag: SPRINGS.gather.lag };
-      let last = 0;
       if (n > DENSE) {
         /* a dense picture draws in and shrinks while the dot grows in the middle */
         const hub = makeSlot('main', POINT(0, 0)); retarget(hub, HUBT(r), sp);
-        A.forEach((s, i) => { const dl = rank[i] * step; last = Math.max(last, dl); at(now + dl, () => kill(s, DRAWN(s.tg), sp)); });
+        A.forEach((s, i) => at(now + dl[i], () => kill(s, DRAWN(s.tg), sp)));
       } else {
+        /* A drop with another of the picture on its way in (a stroke of dots pointing at the dot) keeps its own size
+           until it is in, and only then swells to wait inside: so a stroke is drawn into the dot, rather than piling up
+           into a thick worm on the way. The others swell as they come, as the liquid does. */
+        const behind = i => A.some((o, j) => {
+          if (j === i || j === core || !(dist[j] < dist[i])) return false;
+          const ax = A[i].cur[X] / dist[i], ay = A[i].cur[Y] / dist[i], along = o.cur[X] * ax + o.cur[Y] * ay, off = Math.abs(o.cur[Y] * ax - o.cur[X] * ay);
+          return along > 0 && off < 1.5 * (own[i] + own[j]);
+        });
+        A.forEach((s, i) => {
+          if (i !== core && own[i] < r * INNER && behind(i)) {
+            at(now + dl[i], () => retarget(s, HUBT(own[i]), sp));
+            at(now + dl[i] + 0.55 * g1, () => retarget(s, HUBT(r * INNER), sp));
+          } else at(now + dl[i], () => {
+            if (!retarget(s, HUBT(i === core ? r : r * INNER), sp) || i !== core || !holdCentre(s)) return;
+            const b = cloneSlot(s); b.bud = s; b.offV.fill(0); b.gd.set(b.off); b.cueC += runOf(s) - runOf(b);   // its cues carry on; the two blend only as they part (see compose)
+            retarget(s, HUBT(r * INNER), sp);
+          });
+        });
+      }
+      return gatherEnd(G, land);
+    }
+    const gatherEnd = (G, land) => G.n ? G.last + (land ? LAND : 1) * G.g1 : 0;
+    /* when each drop of the old picture sets off into the dot, and which becomes it */
+    function gatherTimes(A, r) {
+      const n = A.length, g1 = T.gather * clamp(farFrom(A.map(s => s.cur), r) / 0.08, 0.2, 1);
+      const rank = sweepRank(A.map(s => xy(s.cur)), null, A.map(s => radius(s.cur) >= r * INNER)), step = pace(T.sweep, n) * g1 / T.gather;
+      let core = -1, own = null, dist = null;
+      if (n <= DENSE) {
         /* One drop becomes the dot and the rest pour into it, clockwise from the top. The dot is the biggest drop
            over the centre, and it goes first: so a dot that is there already (a change cut short in the dot,
            Speaking's bars stacked up) stays the dot at its size, as emerge keeps the biggest, rather than shrinking
@@ -1049,37 +1106,19 @@ void main() {
            with ink near the middle (Complete's tick) the dot swells there, rather than at a far end of the picture
            and then swinging in. Of drops as near to a billionth the bigger is the nearer, and drops as big go by the
            sweep, so rounding never picks the dot. */
-        const own = A.map(s => radius(s.cur)), dist = A.map(s => Math.hypot(s.cur[X], s.cur[Y]));
+        own = A.map(s => radius(s.cur)); dist = A.map(s => Math.hypot(s.cur[X], s.cur[Y]));
         const beats = (a, b, i, j) => a > b + 1e-9 || (a >= b - 1e-9 && rank[i] < rank[j]);
         const nearer = (i, j) => dist[i] < dist[j] - 1e-9 || (dist[i] <= dist[j] + 1e-9 && beats(own[i], own[j], i, j));
-        let core = -1;
         A.forEach((s, i) => { if (own[i] - dist[i] > Math.max(own[i] / 4, 1e-9) && (core < 0 || beats(own[i], own[core], i, core))) core = i; });
         if (core < 0) {
           core = 0; rank.forEach((k, i) => { if (k < rank[core]) core = i; });
           let near = core; dist.forEach((d, i) => { if (nearer(i, near)) near = i; });
           if (dist[near] < CORE_NEAR * dist[core] - 1e-9) core = near;
         }
-        /* A drop with another of the picture on its way in (a stroke of dots pointing at the dot) keeps its own size
-           until it is in, and only then swells to wait inside: so a stroke is drawn into the dot, rather than piling up
-           into a thick worm on the way. The others swell as they come, as the liquid does. */
-        const behind = i => A.some((o, j) => {
-          if (j === i || j === core || !(dist[j] < dist[i])) return false;
-          const ax = A[i].cur[X] / dist[i], ay = A[i].cur[Y] / dist[i], along = o.cur[X] * ax + o.cur[Y] * ay, off = Math.abs(o.cur[Y] * ax - o.cur[X] * ay);
-          return along > 0 && off < 1.5 * (own[i] + own[j]);
-        });
-        A.forEach((s, i) => {
-          const dl = i === core ? 0 : rank[i] * step; last = Math.max(last, dl);
-          if (i !== core && own[i] < r * INNER && behind(i)) {
-            at(now + dl, () => retarget(s, HUBT(own[i]), sp));
-            at(now + dl + 0.55 * g1, () => retarget(s, HUBT(r * INNER), sp));
-          } else at(now + dl, () => {
-            if (!retarget(s, HUBT(i === core ? r : r * INNER), sp) || i !== core || !holdCentre(s)) return;
-            const b = cloneSlot(s); b.bud = s; b.offV.fill(0); b.gd.set(b.off); b.cueC += runOf(s) - runOf(b);   // its cues carry on; the two blend only as they part (see compose)
-            retarget(s, HUBT(r * INNER), sp);
-          });
-        });
       }
-      return n ? last + (land ? LAND : 1) * g1 : 0;
+      /* (a dense picture has no drop that becomes the dot: it grows in the middle) */
+      const dl = A.map((s, i) => i === core ? 0 : rank[i] * step);
+      return { n, g1, own, dist, core, dl, last: latest(dl) };
     }
     /* how long a picture takes to bud out of the dot, as emerge times it */
     function budTime(m, B) {
@@ -1168,7 +1207,9 @@ void main() {
     /* at rest, the drops are the current state's marks, one to one, even as a one-shot adds and drops marks (and
        should two drops ever share a mark, one of them goes) */
     function reconcile() {
-      if (plan || !cur) return;
+      /* (a status sent in this frame, from rest, has not begun: until it does, this frame's picture is what shows, so
+         a status the agent sends from inside the frame leaves the frame as one the app sends after it would) */
+      if ((plan && !(plan.pend && !plan.was)) || !cur) return;
       const m = marksOf(cur);
       for (const list of ['main', 'trim']) {
         const have = [];
@@ -1380,7 +1421,7 @@ void main() {
       const B = AV.byId(id);
       queue = []; plan = null; slots = []; held = null;
       if (!B) { cur = null; layers = []; gNow = null; notify(); return; }
-      cur = newPlay(B, t || 0, false);
+      cur = newPlay(B, typeof t === 'number' && isFinite(t) ? t : 0, false);     // a time that is no number (text, NaN, Infinity, a BigInt) is 0
       layers = [{ src: { play: cur }, fixed: true, t0: now }];
       reconcile(); notify();
     };
@@ -1390,8 +1431,15 @@ void main() {
       const t = now - plan.t0, p = plan.play;
       return p && !p.frozen ? p.clock : t - (!p && plan.t2 != null && !plan.B.once ? plan.t2 : plan.dur);
     };
-    av.info = () => plan ? { state: av.state(), transition: true, mode: plan.mode, t: now - plan.t0, len: plan.dur, clock: planClock(), held }
-      : cur ? { state: cur.st.id, transition: false, t: cur.clock, len: cur.st.len, once: !!cur.st.once, held } : { state: 'off', blank: true, transition: false };
+    av.info = () => {
+      if (plan && plan.pend) {
+        const v = preview(plan);
+        return v ? { state: av.state(), transition: true, mode: v.mode, t: now - plan.t0, len: v.dur, clock: v.clock, held }
+          : { state: plan.B.id, transition: false, t: 0, len: plan.B.len, once: !!plan.B.once, held };
+      }
+      return plan ? { state: av.state(), transition: true, mode: plan.mode, t: now - plan.t0, len: plan.dur, clock: planClock(), held }
+        : cur ? { state: cur.st.id, transition: false, t: cur.clock, len: cur.st.len, once: !!cur.st.once, held } : { state: 'off', blank: true, transition: false };
+    };
     av.time = () => now;
     av.energy = () => energy;
     /* how loud the voice is that the state is showing, 0 to 1 (the microphone's, or the designed one) */
@@ -1412,10 +1460,16 @@ void main() {
        clears (the change into Turn on, mode 'vanish'). Only power off cuts it short. */
     let held = null;
     function follow(id) {
+      /* What shows, or is on its way, leaving out a status sent in this frame that has not begun: the agent's state
+         plays as it would alone after it, as a second status in a frame does (see set). Where the agent's state
+         leaves the avatar as it is (Turn on or Turn off that it already shows), or waits behind Turn on (held), the
+         status before it in this frame is dropped, as set() drops one a second status replaces. */
+      const base = plan && plan.pend ? plan.was : plan, shows = base ? (base.mode === 'vanish' ? 'on' : base.B.id) : cur ? cur.st.id : 'off';
+      const unpend = () => { if (plan && plan.pend) { queue = queue.filter(q => q !== plan.step); plan = base; notify(); } };
       /* Turn on or Turn off that it already shows, or is changing into, is not asked for again: the app may have
          started it before the agent told of it. Each plays once. */
-      if ((id === 'on' || id === 'off') && av.state() === id && (plan || !cur || cur.clock < cur.st.len)) { held = null; return; }
-      if (id !== 'off' && (plan ? plan.mode === 'vanish' : cur && cur.st.id === 'on' && !cur.frozen && cur.clock < cur.st.len)) { held = id; return; }
+      if ((id === 'on' || id === 'off') && shows === id && (base || !cur || cur.clock < cur.st.len)) { unpend(); held = null; return; }
+      if (id !== 'off' && (base ? base.mode === 'vanish' : cur && cur.st.id === 'on' && !cur.frozen && cur.clock < cur.st.len)) { unpend(); held = id; return; }
       held = null;
       set(id);
     }
@@ -1808,22 +1862,32 @@ void main() {
     /* the line for the chip says what the avatar shows: while a change is held back, the state's line waits with it
        (as it was last said), and while the avatar the agent drives holds the state behind Turn on (playing, or about
        to begin), the chip keeps Turn on's line. A listener hears of a line only when it changes. */
-    let line = null;
-    function say() {
+    let line = null, lines = 0;
+    function setLine() {
       const id = ag.state, C = CAPTIONS[ag.lang] || CAPTIONS.zh;
-      if (resolve() === id) {
-        const lab = labelOf(id, C);
-        let text = String(C[id] || '').replace('{n}', st.tasks.length);
-        if (id === 'recording') text += lab ? C.sep + lab + ' · ' + clockText(t - recFrom) : ' ' + clockText(t - recFrom);
-        else if (lab) text += C.sep + lab;
-        if (st.offline && id === 'idle') text = C.offline;
-        line = { text, state: id, label: lab, offline: !!st.offline };
-      }
-      const r = riders[0], i = r && r.info ? r.info() : null;
-      const c = i && i.state === 'on' && i.held === id && (i.transition || i.t < i.len) ? { text: C.on, state: 'on', label: '', offline: !!st.offline } : line;
-      if (c && c.text !== ag.caption) { ag.caption = c.text; emit('caption', c); }
+      if (resolve() !== id) return;
+      const lab = labelOf(id, C);
+      let text = String(C[id] || '').replace('{n}', st.tasks.length);
+      if (id === 'recording') text += lab ? C.sep + lab + ' · ' + clockText(t - recFrom) : ' ' + clockText(t - recFrom);
+      else if (lab) text += C.sep + lab;
+      if (st.offline && id === 'idle') text = C.offline;
+      line = { text, state: id, label: lab, offline: !!st.offline };
     }
-    function go(id) { ag.state = id; since = t; pending = null; waited = 0; emit('state', id); say(); }
+    /* A line goes to the 'caption' listeners in turn; should one of them change the status so that a newer line is
+       said meanwhile (an urgent change), the newer one goes to every listener and the old one no further, so the
+       listeners after it hear the lines in order, ending with the newest. */
+    function say() {
+      setLine();
+      const id = ag.state, C = CAPTIONS[ag.lang] || CAPTIONS.zh, r = riders[0], i = r && r.info ? r.info() : null;
+      const c = i && i.state === 'on' && i.held === id && (i.transition || i.t < i.len) ? { text: C.on, state: 'on', label: '', offline: !!st.offline } : line;
+      if (!c || c.text === ag.caption) return;
+      ag.caption = c.text;
+      const n = ++lines;
+      for (const f of (fns.caption || []).slice()) { if (lines !== n) break; call(f, c); }
+    }
+    /* the new state's line is set before the 'state' listeners hear of it: one that answers with a status the rules
+       hold back (it waits for its debounce) leaves the chip on the state the agent is in, not the one before */
+    function go(id) { ag.state = id; since = t; pending = null; waited = 0; setLine(); emit('state', id); say(); }
     function want() {
       const id = resolve();
       if (id === ag.state) { pending = null; say(); return; }

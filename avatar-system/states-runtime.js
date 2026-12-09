@@ -885,6 +885,13 @@
      than an error. */
   const asList = x => Array.isArray(x) ? x : [];
   const numOk = x => typeof x !== 'bigint' && typeof x !== 'symbol' && Math.abs(x) < 1e6;
+  /* A number of a look (rim, rimW, hue, flow, warp, sheen) read off a light: read once and turned into a number once,
+     so one given as an object whose valueOf changes or throws is read as it is the once, and a getter that throws is
+     none (d), as is a number the shader cannot hold (numOk). A list of a light is read off it the same way, as a copy
+     (a list that cannot be read is none). */
+  const numIn = v => { try { if (v == null || typeof v === 'bigint' || typeof v === 'symbol') return null; const x = +v; return Math.abs(x) < 1e6 ? x : null; } catch (e) { return null; } };
+  const lookNum = (o, k, d) => { let v; try { v = o[k]; } catch (e) { return d; } const x = numIn(v); return x == null ? d : x; };
+  const listIn = (o, k) => { try { const v = o[k]; return Array.isArray(v) ? Array.from(v) : []; } catch (e) { return []; } };
   /* An entry of a light's lists as it can be drawn: a copy of the numbers it is drawn from (a light's a, d, s and al;
      a bloom's r, sx, sy and al; a wave's r, w and al), each as given if it is a number or text (or null), and none
      (NaN, so the entry is left out: see lightOk, bloomOk and waveOk) if it is anything else, a BigInt, say. An entry
@@ -899,18 +906,21 @@
   const entriesOf = (k, xs) => asList(xs).map(o => entryIn(k, o)).filter(Boolean);
   /* Lights blended by weight. A number of a look that the shader's floats cannot hold (one that is not a number at
      all, say) is taken as none, so as its default (no rim, a rim 0.36 deep, no hue, a flow of 0.5, warp and sheen
-     1), and the flow is kept within 10 either way, as a motion's own is (see lookOf); an entry of its lists is taken
-     as entryIn takes it. So one bad layer does not spoil the light it is blended into. */
+     1), and the flow is kept within 10 either way, as a motion's own is (see lookOf); each is read once (lookNum). An
+     entry of its lists is taken as entryIn takes it, and one whose own strength the shader cannot hold is left out
+     before it is weighed, as it would be on its own: weighed down in a fade, a strength of a million would pass for
+     one the shader holds, and flood the screen. A weight that is not a number from 0 to 1 (a BigInt, a symbol, text,
+     NaN, 5) weighs nothing; one a hair above 1, as ease5 can give at the end of a fade (1 + 2e-15), still counts. So
+     one bad layer does not spoil the light it is blended into. */
   function blendG(list) {
     const g = { rim: 0, rimW: 0, lights: [], blooms: [], waves: [] }, LOOKD = { hue: 0, flow: 0.5, warp: 1, sheen: 1 };
-    const num = (v, d) => v != null && numOk(v) ? +v : d;
     let wsum = 0;
     for (const k in LOOKD) g[k] = 0;
     for (const [p, w] of list) {
-      if (!p || w <= 0) continue;
-      g.rim += num(p.rim, 0) * w; g.rimW += (num(p.rimW, 0) || 0.36) * w; wsum += w;
-      for (const k in LOOKD) g[k] += num(p[k], LOOKD[k]) * w;
-      for (const k of ['lights', 'blooms', 'waves']) for (const o of asList(p[k])) { const c = entryIn(k, o); if (c) { c.al = c.al * w; g[k].push(c); } }
+      if (!p || typeof w !== 'number' || !(w > 0 && w <= 1 + 1e-9)) continue;
+      g.rim += lookNum(p, 'rim', 0) * w; g.rimW += (lookNum(p, 'rimW', 0) || 0.36) * w; wsum += w;
+      for (const k in LOOKD) g[k] += lookNum(p, k, LOOKD[k]) * w;
+      for (const k of ['lights', 'blooms', 'waves']) for (const o of listIn(p, k)) { const c = entryIn(k, o); if (c && numOk(c.al)) { c.al = c.al * w; g[k].push(c); } }
     }
     g.rimW = wsum ? g.rimW / wsum : 0.36;
     for (const k in LOOKD) g[k] = wsum ? g[k] / wsum : LOOKD[k];
@@ -930,7 +940,7 @@
      Recording, cut short by Working, can need 25, and a fast enough run of changes more. Then the faintest are left
      out: measured with this controller on the tool's own states, at most about 0.004 strong, too faint to see. A
      motion's own light of more than 24 loses stronger ones (see A light for any motion). */
-  const lightOk = L => !!L && L.al > 0 && isFinite(+L.a) && numOk(L.d) && numOk(L.s) && L.s > 0 && numOk(L.al);
+  const lightOk = L => !!L && numOk(L.al) && L.al > 0 && typeof L.a !== 'bigint' && typeof L.a !== 'symbol' && isFinite(+L.a) && numOk(L.d) && numOk(L.s) && L.s > 0;   // (each tested for its type before it is turned into a number)
   function lightSlots(ls, n) {
     const out = [], at = new Map();
     for (const L of entriesOf('lights', ls)) {
@@ -951,7 +961,7 @@
      its radius is above 0; a wave only if its radius, width and strength do, its width is above 0 and it reaches out
      of the centre (one that does not shows nothing in the shader, and the canvas would throw on it). An entry that is
      not one at all (null, say) is left out too. */
-  const bloomOk = b => !!b && numOk(b.r) && b.r > 0 && numOk(b.al) && numOk(b.sx || 1) && numOk(b.sy || 1);
+  const bloomOk = b => !!b && numOk(b.r) && b.r > 0 && numOk(b.al) && (b.sx == null || numOk(b.sx)) && (b.sy == null || numOk(b.sy));   // a stretch left out (or 0) is 1; one that cannot be read leaves the bloom out
   const waveOk = v => !!v && numOk(v.r) && numOk(v.w) && v.w > 0 && +v.r + +v.w > 0 && numOk(v.al);
   const GRAD = {
     /* Turn on: a small glow grows with the loading dots, tightens as they draw in, then bursts out from the
@@ -1115,16 +1125,21 @@
       const b = st.like && st.like !== 'on' && GRAD[st.like] ? STATES.find(s => s.id === st.like) : null;
       if (b) return look(b.id, wrap(te, b.len * b.rate), a0);
       const g = autoLook(st, te, a0), auto = Object.assign({}, g);
-      if (st.grad) { const own = st.grad(te, a0) || {}; g.lights = []; Object.assign(g, own); }
-      if (st.look) Object.assign(g, st.look(te) || {});
-      /* taken as it can be drawn: its lists hold only lights, blooms and waves (a list that is not one is none, and
-         an entry in it is taken as entryIn takes it), and a number of its look that the shader's floats cannot hold
-         (one that is not a number at all, say) is the one it reads from the motion's own picture, as with no light
-         of its own, or none (its default) where that cannot be held either; the flow (how fast the light's clock
-         runs) within 10 either way. So no motion stops the light or leaves its clock spoilt for the states after it. */
-      for (const k of ['lights', 'blooms', 'waves']) g[k] = asList(g[k]).map(o => entryIn(k, o)).filter(Boolean);
-      for (const k of ['rim', 'rimW', 'hue', 'flow', 'warp', 'sheen']) if (g[k] != null && !numOk(g[k])) { if (numOk(auto[k])) g[k] = auto[k]; else delete g[k]; }
-      if (g.flow != null) g.flow = clamp(+g.flow, -10, 10);
+      /* its own light (grad) takes the place of the lights its picture throws, and its look goes over both, key by
+         key as Object.assign copies them; a key that cannot be read (a getter that throws) leaves what was there */
+      const over = o => { if (o == null) return; let ks = []; try { ks = Object.keys(o); } catch (e) { return; } for (const k of ks) try { g[k] = o[k]; } catch (e) { /* as it was */ } };
+      if (st.grad) { const own = st.grad(te, a0); g.lights = []; over(own); }
+      if (st.look) over(st.look(te));
+      /* taken as it can be drawn: its lists hold only lights, blooms and waves (a list that is not one, or that cannot
+         be read, is none, and an entry in it is taken as entryIn takes it), and each number of its look is read once
+         (numIn): one that the shader's floats cannot hold (one that is not a number at all, or an object whose valueOf
+         throws, say) is the one it reads from the motion's own picture, as with no light of its own, or none (its
+         default) where that cannot be held either; the flow (how fast the light's clock runs) within 10 either way.
+         So no motion stops the light or leaves its clock spoilt for the states after it, and one bad number or list
+         costs that number or list only. */
+      for (const k of ['lights', 'blooms', 'waves']) g[k] = listIn(g, k).map(o => entryIn(k, o)).filter(Boolean);
+      for (const k of ['rim', 'rimW', 'hue', 'flow', 'warp', 'sheen']) if (g[k] != null) { const x = numIn(g[k]); if (x != null) g[k] = x; else if (numOk(auto[k])) g[k] = auto[k]; else delete g[k]; }
+      if (g.flow != null) g.flow = clamp(g.flow, -10, 10);
       return g;
     } catch (e) { return look('idle', 0, 0); }
   }
@@ -1278,7 +1293,8 @@
   const offLook = o => !o ? null : typeof o === 'object' ? o : { palette: typeof o === 'string' ? o : null };
   /* how much light a state is showing, 0 to 1: Offline's cut line goes when it goes. Only what is drawn counts: a
      light, bloom or wave the shader leaves out (lightOk, bloomOk, waveOk) lights nothing */
-  const presence = g => clamp(Math.max(numOk(g.rim) ? +g.rim : 0, ...asList(g.lights).filter(lightOk).map(L => +L.al), ...asList(g.blooms).filter(bloomOk).map(b => +b.al), ...asList(g.waves).filter(waveOk).map(v => +v.al)) / 0.1, 0, 1);
+  const presence = g => clamp(Math.max(lookNum(g, 'rim', 0), ...entriesOf('lights', listIn(g, 'lights')).filter(lightOk).map(L => +L.al),
+    ...entriesOf('blooms', listIn(g, 'blooms')).filter(bloomOk).map(b => +b.al), ...entriesOf('waves', listIn(g, 'waves')).filter(waveOk).map(v => +v.al)) / 0.1, 0, 1);
   const LIQUID_FS = `
 uniform vec2 uRes; uniform float uT, uT2, uBlend, uRim, uRimW, uHue, uWarp, uSheen, uMix, uDark, uOff, uPres;
 uniform vec3 uOC[7], uTint, uCutC;
@@ -1416,13 +1432,13 @@ void main(){
     const c = a => 'rgba(' + rgb + ',' + clamp(a, 0, 1).toFixed(4) + ')';
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.clip();
-    const box = () => ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
-    if (g.rim * A > 0.002) {
-      const w = clamp(g.rimW || 0.36, 0.05, 1), a = g.rim * A, gr = ctx.createRadialGradient(cx, cy, R * (1 - w), cx, cy, R);
+    const box = () => ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R), rim = lookNum(g, 'rim', 0);
+    if (rim * A > 0.002) {
+      const w = clamp(lookNum(g, 'rimW', 0) || 0.36, 0.05, 1), a = rim * A, gr = ctx.createRadialGradient(cx, cy, R * (1 - w), cx, cy, R);
       gr.addColorStop(0, c(0)); gr.addColorStop(0.45, c(a * 0.18)); gr.addColorStop(0.8, c(a * 0.6)); gr.addColorStop(1, c(a));
       ctx.fillStyle = gr; box();
     }
-    for (const L of entriesOf('lights', g.lights)) {
+    for (const L of entriesOf('lights', listIn(g, 'lights'))) {
       /* left out: a light too faint to see, and one the canvas cannot draw (see lightSlots), which would throw and stop the screen */
       if (!lightOk(L)) continue;
       const a = L.al * A, x = cx + R * L.d * Math.cos(L.a), y = cy + R * L.d * Math.sin(L.a), r = R * L.s;
@@ -1433,7 +1449,7 @@ void main(){
     }
     /* and so are a bloom and a wave too faint to see, one the shader leaves out (bloomOk, waveOk), and one too big
        for the canvas to draw */
-    for (const b of entriesOf('blooms', g.blooms)) {
+    for (const b of entriesOf('blooms', listIn(g, 'blooms'))) {
       if (!bloomOk(b)) continue;
       const a = b.al * A, r = R * b.r; if (!(a >= 0.002) || !isFinite(r)) continue;
       ctx.save(); ctx.translate(cx, cy); ctx.scale(b.sx || 1, b.sy || 1);
@@ -1441,7 +1457,7 @@ void main(){
       gr.addColorStop(0, c(a)); gr.addColorStop(0.4, c(a * 0.62)); gr.addColorStop(0.75, c(a * 0.2)); gr.addColorStop(1, c(0));
       ctx.fillStyle = gr; ctx.fillRect(-3 * R, -3 * R, 6 * R, 6 * R); ctx.restore();
     }
-    for (const v of entriesOf('waves', g.waves)) {
+    for (const v of entriesOf('waves', listIn(g, 'waves'))) {
       if (!waveOk(v)) continue;
       const a = v.al * A, r0 = R * Math.max(0, v.r - v.w), r1 = R * (+v.r + +v.w);
       if (!(a >= 0.002) || !isFinite(r1)) continue;

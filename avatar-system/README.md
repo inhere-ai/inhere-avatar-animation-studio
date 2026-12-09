@@ -169,14 +169,31 @@ just finished › several tasks › one task, by its kind › ready**
   longer ticked, the agent's clock stops with it: an urgent status still shows at once, but nothing held
   moves on (the boot, Complete, a change held back) until it is ticked again or `detach()`ed, and then the
   next one drives. With no avatar, call `agent.tick(seconds)` yourself.
+  With more than one avatar, tick the one that drives last in each frame. With `start()`, start it after the
+  others, and start it after them again if you stop and restart it. Ticked first, it moves the agent on
+  before the others tick, so they show each change a frame before it does: in the check's 30 s run, 651 of
+  1,800 frames were apart. Nothing in the avatar enforces this order.
   `avatar.detach()` stops an avatar following its agent.
 - **Events.** A listener that throws is reported once in the console, and the others (the avatars' own
   included) carry on. A listener may change the status as it hears of a change: if the agent's rules let the
   new state come at once (an urgent status), the agent tells of it at once, so the listeners after it hear of
   the old one only after the new; a change the rules hold back is told when it comes due. The avatars follow
   the state the agent is in (`agent.state`), also once the app has moved one itself with `set()` or `jump()`.
-  - `'state'`: the avatar state changed.
-  - `'caption'`: a one-line status for the chip, in Chinese or English, with the task's label (正在搜索：竞品首页视觉, 同时在做 2 件事：竞品首页 · 下周评审, 正在录音：品牌评审 · 03:12). While a change is held back, the line waits with it, and while Turn on plays with the next state held behind it, the line stays Turn on's until it hands over, so it says what the avatar shows. When Turn on hands over to Idle by itself, though, the line changes only as the agent moves on, once the boot is over: at full speed 0.25 s later (the `debounce`; 0.27 s after a power cycle), while Idle's light is still coming in, and later on an avatar sped up past 1×, whose Turn on ends before the boot (1.8 s at 1.25×, 4.1 s at 2×). It is sent only when the line changes.
+  An avatar follows by what it shows, not by a change still waiting for the next frame. Within one frame,
+  a state the app sent with `set()` (or one the agent left again), followed by the agent's state, plays as
+  the agent's state alone:
+    - The power flipped there and back in one frame while Turn off or Turn on plays changes nothing. It used
+      to start them again.
+    - 2 s into a Turn on the app started, the agent powering on lets Turn on play once.
+    - At the same point, the agent's Thinking waits behind Turn on. It used to cut Turn on short.
+
+  A status the agent sends from inside its tick (a listener answering a change the agent timed) plays as one
+  sent just after the frame. That frame used to skip setting the drops to the picture's marks, so in a frame
+  where Turn on's drops come and go, the change set off from drops that did not match the picture.
+  - `'state'`: the avatar state changed. The new state's line is set before its listeners hear of it. A
+    listener that answers with a status the rules hold back therefore leaves the chip on the state the agent
+    is in. It used to stay on the line before, for the `minDwell`.
+  - `'caption'`: a one-line status for the chip, in Chinese or English, with the task's label (正在搜索：竞品首页视觉, 同时在做 2 件事：竞品首页 · 下周评审, 正在录音：品牌评审 · 03:12). While a change is held back, the line waits with it, and while Turn on plays with the next state held behind it, the line stays Turn on's until it hands over, so it says what the avatar shows. When Turn on hands over to Idle by itself, though, the line changes only as the agent moves on, once the boot is over: at full speed 0.25 s later (the `debounce`; 0.27 s after a power cycle), while Idle's light is still coming in, and later on an avatar sped up past 1×, whose Turn on ends before the boot (1.8 s at 1.25×, 4.1 s at 2×). It is sent only when the line changes, and in order. A listener may make an urgent change as it hears a line (the app speaking up as a task is done, say). The newer line then goes to every listener at once, and the older one goes no further, so the listeners after it end on the newest. They used to hear the newer line, then the older one, and keep the older.
   - `'bubble'`: something proactive to show from the avatar.
   - `'offline'`: the offline status, sent with each `update()` that names it, whether it changed or not.
 
@@ -186,12 +203,14 @@ just finished › several tasks › one task, by its kind › ready**
   - `avatar.set(id)` changes state by flowing from wherever the ink is. `info()` and the `'change'` listeners
     hear of it at once; the change itself is set up as the next frame begins, from the picture then on the screen,
     so a second `set()` before then takes its place, and one back to the state showing calls it off.
-  - `avatar.jump(id, t)` goes there with no change, for labs and tests.
+  - `avatar.jump(id, t)` goes there with no change, `t` seconds into the state, for labs and tests. A time
+    that is not a finite number (text, NaN, Infinity, a BigInt, an object) is 0. It used to give the shader
+    NaN for good, or throw.
   - `avatar.tick(seconds)` and `avatar.render()` step it by hand, so a test or a video export is the same every time. `start()` / `stop()` run it on display frames.
 - **Settings.** `speed`, `paused`, `gradient`, `offline`, `offlinePalette` and `offlineRing` work as in the runtime. An avatar created with an agent takes its offline status from it.
 - **A live microphone.** `const mic = InHereAvatar.createMic(); await mic.start(); avatar.mic = mic;` (and `mic.stop()` when done). Listening and Recording then follow it.
-- **Reading it.** `info()` gives the state and the change in progress (with the new state's own `clock`, below 0 until it starts), and `held`, the state the agent asked for while Turn on plays or is about to begin, which follows it. `time()` is the avatar's own time, which runs with `speed` and stands still while `paused`. `energy()` is how much the ink is moving, 0 to 1. `level()` is the voice level the state shows.
-- **Listening to it.** `on('frame', f)` is called every frame. `on('change', f)` and `onChange` are called once for each new state, and once more (with `info().blank`) when the screen goes dark after Turn off. A listener that throws is reported once in the console, and the other listeners and the frame carry on; `stop()` may be called from inside one.
+- **Reading it.** `info()` gives the state and the change in progress (with the new state's own `clock`, below 0 until it starts). Between `set()` and the next frame, while the change waits to begin, it gives the change's mode, length and clock as that frame will. It used to give a length and a clock of 0. It also gives `held`, the state the agent asked for while Turn on plays or is about to begin, which follows it. `time()` is the avatar's own time, which runs with `speed` and stands still while `paused`. `energy()` is how much the ink is moving, 0 to 1. `level()` is the voice level the state shows.
+- **Listening to it.** `on('frame', f)` is called every frame. `on('change', f)` and `onChange` are called once for each new state, and once more (with `info().blank`) when the screen goes dark after Turn off. A listener (or `onChange`) may call `set()` as it hears of a state. The new state is then told at once to every listener, and the old one goes no further, so the listeners after it hear the states in order, ending with the one the avatar shows. They used to hear the new state, then the old one. A listener that throws is reported once in the console, and the other listeners and the frame carry on; `stop()` may be called from inside one.
 - **`liquid`.** A preset (`'approved'`, `'liquid'`, `'crisp'`) or your own mix of `{ rest, goo, stretch, wobble, glow }`, where any number left out is as approved. Set at creation, it is copied. Set later (`avatar.liquid = 'liquid'`, or `= { goo: 2 }`), a mix is kept as it is, so changing its numbers changes the liquid. An unknown preset is drawn as approved, with a warning.
   - **approved** (the default): the liquid shows only while ink moves. At rest every state is drawn exactly as the engine in `../states.html` draws it, which for the nine approved states is as approved.
   - **liquid**: a little of it stays at rest too, so a state's own collisions (Speaking's bars, Solving's heap) read as liquid.
@@ -231,7 +250,10 @@ drop is and how fast it is going (inertialization). Position and speed stay cont
 interruption. A one-shot left before its end (Turn on cut short by Off, or Off by another state) slows to a
 stop over 0.15 s, its clock easing out as the approved ease does, and then holds its picture: its drops slow
 down with it, coming to rest over those 0.15 s where they used to stop dead in a frame, and a drop leaving it
-sets off at the speed it has.
+sets off at the speed it has. From the frame it is left, the pictures a moment either side of it (which give a
+drop's speed as a change sets off and, with the liquid preset, how a drop stretches) are read on that eased clock
+too. With the liquid preset they used to be read for that frame on the clock as it ran, so drops leaving Turn on
+or Turn off went up to 2e-5 of the frame another way than with the approved preset.
 
 Each spring pulls toward a guide that lets go of the old place over about 0.1 s, in changes through the dot
 too. So a drop at rest eases away with no jolt, then lands with a soft overshoot. A drop already moving has
@@ -351,6 +373,9 @@ texels each, up to 128 drops. Per pixel, the ink is the smooth union of every dr
 
 - Working's pieces cut their paper gap out of what is behind them, as the engine draws them. A gap
   thinner than a pixel fades out.
+- A mark with no place or size (NaN, or an endless number, in a motion's picture) is left out of the ink, as
+  the light leaves it out. Its drop goes as the drop of any mark that leaves the picture does, and comes back
+  with the mark. The shader used to be given the NaN, which spoils the ink around it.
 - The light is the runtime's own shader (`LIQUID_FS`), compiled into the same context with two lines
   changed: a pixel outside the screen is taken to its edge rather than returning early, so the shader's
   derivatives hold at the rim, and on the drop body the light follows the bead's rippling outline. If the
@@ -442,8 +467,10 @@ texels each, up to 128 drops. Per pixel, the ink is the smooth union of every dr
   to 26, and then the faintest are left out (see above). Runs of `set()` every 0.15–1.2 s and every
   0.05–0.3 s peak at 23 and 28 lights in the check's minute; run for ten minutes, their busiest minutes
   reach 27 and 33, with no upward trend. A malformed light, bloom or wave in a motion's own light (a light or
-  bloom with no size, a wave with no width, a strength that is a word, a number of a million or more,
-  or an entry that is none at all or that cannot be read, say) is left out on its own, in the shader and without WebGL, in
+  bloom with no size, a bloom stretched by something that is not a number (it was drawn round), a wave with no
+  width, a strength that is a word, a number of a million or more (also where a change's fade would weigh it
+  under that: such a light flooded the screen as it faded), or an entry that is none at all or that cannot be
+  read, say) is left out on its own, in the shader and without WebGL, in
   the Avatar States tool as in the avatar (`packBlooms`, `packWaves`), and lights no more of Offline's ring
   of dots than the light does without it: without WebGL such a bloom or wave stopped the tool's stage, on
   SwiftShader a wave with no width blanked the whole light, and an entry that was none at all stopped the
@@ -451,9 +478,15 @@ texels each, up to 128 drops. Per pixel, the ink is the smooth union of every dr
   rim, hue or flow that is a word, say) is the one the motion's own picture gives, as with none, or the default
   where that is no number either (a motion with no place for half its loop, say); a flow (how fast the light's
   clock runs) past 10 either way is 10, and one of 0 holds the light still, so no motion leaves the light's clock
-  spoilt for the states after it. Each export that takes a light (`gradientAt`, `blendG`, `lightSlots`,
+  spoilt for the states after it. Each number and list of the look is read once a frame. A value that reads
+  differently each time (a getter, or a `valueOf`) therefore gives every part of the frame the same light. A
+  number or list that cannot be read at all costs only itself: one used to put Idle's whole light in place of
+  the motion's. Each export that takes a light (`gradientAt`, `blendG`, `lightSlots`,
   `packLights`, `packBlooms`, `packWaves`, and `gradientClocks` for its clock) takes it so on its own, and a
-  frame that throws costs the Avatar States tool that frame only. As an orb leaves
+  frame that throws costs the Avatar States tool that frame only. `presence` and `paintGradient` take a
+  BigInt, a symbol, or a number that throws when read, as none (they threw). `blendG` gives a layer no weight
+  when its weight is not a number from 0 to 1: a BigInt or a symbol used to throw, and a weight of 5 or of
+  1e308 brightened the light. A weight a hair over 1, where an ease can end, still counts. As an orb leaves
   the centre its light fades in, and as it comes back the light fades out, so the orb states' light changes by
   at most 0.23 in a frame as they open, where it jumped by 0.61, and by at most 0.30 as they close, where it
   fell by 0.65. It is never brighter than it was: up to 1.03 lower as they open and 0.96 as they close, and in
@@ -496,6 +529,39 @@ texels each, up to 128 drops. Per pixel, the ink is the smooth union of every dr
   starts with `set()` or `jump()` plays once when the agent then powers on (at once or 3 s later); after a
   `set()` that moves nothing, or on an avatar created while the agent boots, a power cycle inside one emit plays
   Turn off and Turn on once each; and `jump(id, t)` keeps its time.
+- **Edge cases** (`check.mjs`). Each of these fails with its fix taken out.
+  - `info()`, read straight after `set()`, must give what the next frame gives (the mode, the length and
+    the new state's clock), in eleven changes that cover all five ways (hub, direct, vanish, grow and at once).
+  - Leaving Turn on (at 1, 2, 3, 4.3, 5 and 7.5 s) and Turn off (at 2 s) for Idle, Listening and Thinking,
+    the drops must go the same way with either preset.
+  - Every number of the look must give the light as it is with the number left out when it is a word, NaN,
+    Infinity, 1e308, a BigInt, a symbol, an object or a getter that throws.
+  - A number that gives 0.3 when first read, and then NaN, 1e300 or an error, must give the light that 0.3
+    gives, in `gradientAt`, in `blendG` and in the avatar's frames.
+  - A list that cannot be read, or that holds an entry that cannot be read, must give the light as none does.
+  - A dot with no place must leave the light as it is without the dot.
+  - `presence`, `paintGradient` and `blendG` must take a BigInt, a symbol and a number that throws as none.
+  - `blendG` must give no weight to a layer whose weight is not a number from 0 to 1, and must keep a layer
+    whose weight is 1 + 2e-15.
+  - A motion with a mark at NaN must give the shader finite numbers only, on the motion and through changes
+    into and out of it, with either preset.
+  - Through the agent, these must play frame for frame as the agent's state alone:
+    - the power flipped and back in one frame, while Turn off is on its way, while it plays and while Turn
+      on plays;
+    - 2 s into a Turn on the app started, the app's status sent just before the agent's: Listening, Idle or
+      Off and then the power on, or Listening, Idle or Orb-weaving and then Thinking.
+  - A status the agent sends inside its tick must play as one sent just after the tick, in each of the four
+    frames where Turn on's drops come and go.
+  - Two avatars that follow one agent, with the driver ticked last, must show every change in the same frame
+    through 30 s of statuses.
+  - A `'state'` listener that answers with a held-back status must leave the chip on the agent's line. It used
+    to keep the old line for 48 frames.
+  - A `'caption'` listener that speaks up as a task is done must leave the next listener on the newest line.
+    It used to keep the old line for 120 frames.
+  - A `'change'` listener, or `onChange`, that calls `set()` must leave the next listener hearing the states in
+    order.
+  - `jump(id, t)` with a time of Infinity, -Infinity, NaN, text, a BigInt or an object must play as
+    `jump(id, 0)`, and the avatar must follow a `set()` after it.
 - **Cost.** All four views of the demo together (464, 176, 52 and 36 px at 2× pixel ratio) take about
   5 ms a frame in Chrome on this Mac.
 

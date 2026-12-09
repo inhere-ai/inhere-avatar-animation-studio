@@ -82,7 +82,29 @@
    Turn on, or the change into it, a quarter of a second more at most), one never ticked not past the change's
    due time, one slower than a tenth of full speed not for ever (at 0.02x, under 160 s, a flickering status
    included), and set() or jump() must never leave the agent waiting. A step or speed of Infinity or NaN must
-   break no clock, and an agent listener that throws must stop nothing. */
+   break no clock, and an agent listener that throws must stop nothing.
+   Edge cases:
+     - info() read straight after set() must give what the next frame gives (the mode, the length and the new
+       state's clock), in changes that cover all five ways;
+     - leaving Turn on and Turn off, the drops must go the same way with either preset (a halted one-shot's
+       pictures either side are read on its eased clock);
+     - every number of the look must give the light it gives left out when it is no number the shader can hold
+       or cannot be read, one that reads 0.3 and then something else must give 0.3's light (in gradientAt,
+       blendG and the avatar), a list or an entry that cannot be read must count as none, and a dot with no place
+       must leave the light as it is without it;
+     - presence, paintGradient and blendG must take a BigInt, a symbol or a number that throws as none, and
+       blendG must give no weight to a layer whose weight is not a number from 0 to 1 (but keep one at 1 + 2e-15);
+     - a mark at NaN must reach the shader as nothing, on its motion and through changes in and out;
+     - through the agent, a status and then the agent's state in one frame (the power flipped and back while
+       Turn off or Turn on plays; 2 s into a Turn on the app started, its status before the agent's power on or
+       Thinking) must play frame for frame as the agent's state alone;
+     - a status the agent sends inside its tick must play as one sent just after the tick, in the frames where
+       Turn on's drops come and go;
+     - two avatars on one agent, the driver ticked last (as the README asks), must show each change in the same
+       frame;
+     - a 'state' listener answering with a held-back status must leave the chip on the agent's line, and the
+       'caption' and 'change' listeners after one that makes a change must hear the lines and states in order;
+     - jump(id, t) with a time that is not a finite number must play as jump(id, 0). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -775,15 +797,17 @@ console.log('liquid avatar: hand-over check');
     lights: [['no size at the rim', { a: 1.6, d: 1.04, al: 0.2 }], ['no size inside', { a: 1.6, d: 0.5, al: 0.2 }], ['no angle', { d: 1.04, s: 0.5, al: 0.2 }],
       ['no distance', { a: 1.6, s: 0.5, al: 0.2 }], ['no strength', { a: 1.6, d: 1.04, s: 0.5 }], ['an endless strength', Lt(1.6, 1.04, 0.5, Infinity)], ['a size below 0', Lt(1.6, 0.5, -0.3, 0.2)],
       ['a strength that is a word', Lt(1.6, 1.04, 0.5, 'x')], ['a strength that is an object', Lt(1.6, 1.04, 0.5, {})], ['a size too big for the shader', Lt(1.6, 0.5, 1e39, 0.2)],
-      ['a distance too big for the shader', Lt(1.6, 1e39, 0.5, 0.2)], ['nothing (null)', null]],
+      ['a distance too big for the shader', Lt(1.6, 1e39, 0.5, 0.2)], ['a strength of a million', Lt(1.6, 1.04, 0.5, 1e6)], ['nothing (null)', null]],
     blooms: [['no radius', { al: 0.9 }], ['a radius of 0', { r: 0, al: 0.9 }], ['a radius below 0', { r: -0.3, al: 0.9 }], ['an endless radius', { r: Infinity, al: 0.9 }],
       ['no strength', { r: 0.5 }], ['a strength of NaN', { r: 0.5, al: NaN }], ['an endless strength', { r: 0.5, al: Infinity }],
-      ['a stretch that is a word', { r: 0.5, sx: 'wide', al: 0.9 }], ['an endless stretch', { r: 0.5, sy: Infinity, al: 0.9 }],
-      ['a strength that is a word', { r: 0.5, al: 'x' }], ['a radius too big for the shader', { r: 1e39, al: 0.9 }], ['nothing (null)', null], ['nothing (undefined)', undefined]],
+      ['a stretch that is a word', { r: 0.5, sx: 'wide', al: 0.9 }], ['an endless stretch', { r: 0.5, sy: Infinity, al: 0.9 }], ['a stretch of NaN', { r: 0.5, sx: NaN, al: 0.9 }],
+      ['a stretch that is an object', { r: 0.5, sx: {}, al: 0.9 }], ['a stretch that is a list', { r: 0.5, sy: [2], al: 0.9 }], ['a stretch that is a function', { r: 0.5, sx: () => 2, al: 0.9 }],
+      ['a stretch that is a BigInt', { r: 0.5, sy: 2n, al: 0.9 }], ['a stretch that is a symbol', { r: 0.5, sx: Symbol('s'), al: 0.9 }],
+      ['a strength that is a word', { r: 0.5, al: 'x' }], ['a radius too big for the shader', { r: 1e39, al: 0.9 }], ['a strength of a million', { r: 0.5, al: 1e6 }], ['nothing (null)', null], ['nothing (undefined)', undefined]],
     waves: [['no width', { r: 0.6, al: 0.9 }], ['a width of 0', { r: 0.6, w: 0, al: 0.9 }], ['a width below 0', { r: 0.6, w: -0.1, al: 0.9 }], ['an endless width', { r: 0.6, w: Infinity, al: 0.9 }],
       ['no radius', { w: 0.1, al: 0.9 }], ['an endless radius', { r: Infinity, w: 0.1, al: 0.9 }], ['no strength', { r: 0.6, w: 0.1 }],
       ['an endless strength', { r: 0.6, w: 0.1, al: Infinity }], ['no reach out of the centre', { r: -0.5, w: 0.1, al: 0.9 }],
-      ['a strength that is a word', { r: 0.6, w: 0.1, al: 'x' }], ['a radius and width too big for the shader', { r: 1e39, w: 1e39, al: 0.9 }], ['nothing (null)', null]]
+      ['a strength that is a word', { r: 0.6, w: 0.1, al: 'x' }], ['a radius and width too big for the shader', { r: 1e39, w: 1e39, al: 0.9 }], ['a strength of a million', { r: 0.6, w: 0.1, al: 1e6 }], ['nothing (null)', null]]
   };
   /* the bad one goes first, where a strength that is not a number would keep it in the sort */
   for (const kind in BAD) for (const [k, o] of BAD[kind]) sets[kind.slice(0, -1) + ' with ' + k] = Object.assign({}, good, { [kind]: [o, ...good[kind]] });
@@ -1727,6 +1751,313 @@ console.log('liquid avatar: agent check');
     console.log('  ' + 'avatar that change the status as they hear of a change leave it in step with the agent, and ' + detaching + ' that detach it');
     console.log('  ' + 'leave it where it was; Turn on the app started plays once when the agent powers on, and jump() keeps its time');
   }
+}
+/* ---------- edge cases the adversarial review found ---------- */
+console.log('liquid avatar: edge cases');
+{
+  /* info() between set() and the next frame, as the change waits to begin, says what that frame will show: the change's
+     mode and length, and the new state's clock, one frame short (Turn on on an empty screen begins at once). Through
+     the dot, into Turn on and Turn off, drop to drop, growing on an empty screen, and one replacing a change under way. */
+  const bad = [], modes = new Set();
+  for (const [from, c, to, first] of [['idle', 1, 'thinking'], ['listening', 1, 'thinking'], ['idle', 1, 'attention'], ['on', 2, 'listening'], ['idle', 1, 'on'], ['idle', 1, 'off'],
+    ['complete', 1.25, 'idle'], ['blank', 0.5, 'idle'], ['blank', 0.5, 'on'], ['idle', 1, 'orb-weaving', 'thinking'], ['idle', 1, 'listening', 'on']]) {
+    const av = L.createAvatar({ start: from });
+    for (let f = 0; f < Math.round(c * 60); f++) av.tick(1 / 60);
+    if (first) { av.set(first); for (let f = 0; f < 18; f++) av.tick(1 / 60); }
+    av.set(to); const a = av.info(); av.tick(1 / 60); const b = av.info();
+    modes.add(a.transition ? a.mode : 'at once');
+    const ok = a.transition ? a.len > 0 && a.t === 0 && b.transition && b.mode === a.mode && b.len === a.len && Math.abs(b.clock - (a.clock + 1 / 60)) < 1e-9
+      : a.state === to && a.t === 0 && !b.transition && b.state === to && b.len === a.len && Math.abs(b.t - 1 / 60) < 1e-9;
+    if (!ok) bad.push((first ? from + ' > ' + first + ' > ' : from + ' > ') + to + ': ' + JSON.stringify(a) + ', a frame later ' + JSON.stringify(b));
+  }
+  if (modes.size < 5) bad.push('it tried only ' + [...modes].join(', '));
+  if (bad.length) fail('edge', 'info() right after set() does not say what the next frame shows: ' + bad.join('; '));
+  else console.log('  info() as a change waits to begin says what it will be (' + [...modes].join(', ') + ')');
+}
+{
+  /* A one-shot left as a change begins slows to a stop on an eased clock (halt), and the pictures a moment either side
+     of it are read on that clock, not from what the last frame read on the clock as it ran. The liquid preset reads
+     them as each frame is drawn and the approved one does not, and the drops' places are the same with either: so
+     leaving Turn on and Turn off as they play, the drops must be in the same places with both, every frame. */
+  let worst = 0, at = '';
+  for (const [from, cs] of [['on', [1, 2, 3, 4.3, 5, 7.5]], ['off', [2]]]) for (const c of cs) for (const to of ['idle', 'listening', 'thinking']) {
+    const film = preset => { const av = L.createAvatar({ start: from, liquid: preset }), out = []; for (let f = 0; f < Math.round(c * 60); f++) av.tick(1 / 60); av.set(to);
+      for (let f = 0; f < 90; f++) { av.tick(1 / 60); out.push(av.debug().map(s => [s.cur[I.X], s.cur[I.Y], s.cur[I.SX], s.cur[I.SY], s.cur[I.TH]])); } return out; };
+    const p = film('approved'), q = film('liquid');
+    p.forEach((ds, k) => { const d = ds.length !== q[k].length ? Infinity : ds.reduce((m, v, j) => Math.max(m, ...v.map((x, i) => Math.abs(x - q[k][j][i]))), 0); if (d > worst) { worst = d; at = from + ' at ' + c + ' s for ' + to + ', frame ' + (k + 1); } });
+  }
+  if (worst > 0) fail('edge', 'leaving a one-shot, the drops are ' + worst.toExponential(1) + ' apart with the liquid preset and the approved one (' + at + ')');
+  else console.log('  leaving Turn on and Turn off, the drops go the same way with either preset (a halted one-shot is read on its eased clock)');
+}
+{
+  /* A motion's own look given numbers that read differently each time they are read (an object whose valueOf gives
+     0.3 and then NaN or 1e300, or throws), getters that throw, and numbers the shader cannot hold: each number is read
+     once, so the light is as it is with the number it gave the first time, and one that cannot be read at all is the
+     one the motion's own picture gives, for every number of the look (gradientAt, as lookOf takes it: blendG's own
+     guard would hide a missing one where the picture's reading is the default, as Sheen's is). A list that cannot be
+     read is none, and costs the light that list only (it used to become Idle's). On the avatar, through the state, a
+     number that reads 0.3 the first time draws as 0.3 (it gave the shader NaN or 1e300, or made every frame throw). */
+  const E = globalThis.INHERE, KEYS = ['rim', 'rimW', 'hue', 'flow', 'warp', 'sheen'], bad = [], GETTER = Symbol('a getter that throws'), TOP = -Math.PI / 2;
+  const once = (...seq) => () => { let i = 0; return { valueOf() { const v = seq[Math.min(i++, seq.length - 1)]; if (v === 'throw') throw new Error('valueOf'); return v; } }; };
+  const put = (o, k, v) => { if (v === undefined) delete o[k]; else if (v === GETTER) Object.defineProperty(o, k, { get() { throw new Error('a getter that throws'); }, enumerable: true, configurable: true }); else o[k] = typeof v === 'function' ? v() : v; return o; };
+  const ring = (id, n, extra) => { const [m] = E.importMotion("add({ id: '" + id + "', name: '" + id + "', L: 4, draw(ctx, t) { ctx.fillStyle = INK; for (let i = 0; i < " + n + "; i++) { const a = ringA(i, " + n + ") + t * TAU / 4; dot(ctx, G.RING * Math.cos(a), G.RING * Math.sin(a), G.DOT); } " + (extra || '') + " } })", id + '.js'); const st = A.addState(m.id); st.hue = 0.2; return { m, st }; };
+  const drop = o => { A.removeState(o.st.id); E.removeMotion(o.m.id); };
+  const own = { rim: 0.2, rimW: 0.4, hue: 0.1, flow: 0.6, warp: 1.1, sheen: 0.9, lights: [{ a: TOP, d: 1.04, s: 0.5, al: 0.3 }], blooms: [{ r: 0.5, al: 0.3 }], waves: [{ r: 0.6, w: 0.1, al: 0.3 }] };
+  const fresh = () => JSON.parse(JSON.stringify(own));
+  /* (a light written out with its keys in order, as one key read later than another lands later) */
+  const canon = g => JSON.stringify(g, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => p < q ? -1 : 1)) : x);
+  const M = ring('check-look-once', 5), st = M.st;
+  const at = (k, v) => { st.grad = () => put(fresh(), k, v); try { return canon(A.gradientAt(st, 0.5)); } catch (e) { return 'threw ' + e.message; } };
+  const odd = [['a word', 'wide'], ['NaN', NaN], ['Infinity', Infinity], ['1e308', 1e308], ['a BigInt', 1n], ['a symbol', Symbol('s')], ['an object', {}], ['a getter that throws', GETTER]];
+  const firsts = [['0.3, then NaN', once(0.3, 0.3, NaN)], ['0.3, then 1e300', once(0.3, 0.3, 1e300)], ['0.3, then a throw', once(0.3, 'throw')]];
+  for (const k of KEYS) {
+    const none = at(k, undefined), first = at(k, 0.3);
+    for (const [what, v] of odd) { const got = at(k, v); if (got !== none) bad.push('gradientAt, a ' + k + ' of ' + what + ': ' + got.slice(0, 70)); }
+    for (const [what, v] of firsts) { const got = at(k, v); if (got !== first) bad.push('gradientAt, a ' + k + ' of ' + what + ': ' + got.slice(0, 70)); }
+    /* blendG reads a light handed to it the same way */
+    for (const [what, v] of firsts) {
+      let got; try { got = canon(A.blendG([[put(fresh(), k, v), 1]])); } catch (e) { got = 'threw ' + e.message; }
+      if (got !== canon(A.blendG([[put(fresh(), k, 0.3), 1]]))) bad.push('blendG, a ' + k + ' of ' + what + ': ' + got.slice(0, 70));
+    }
+  }
+  /* (a list that cannot be read: a getter that throws, or one whose entry throws as it is read) */
+  const unread = () => { const a = [{ a: TOP, d: 1.04, s: 0.5, al: 0.3, r: 0.5, w: 0.1 }]; Object.defineProperty(a, 0, { get() { throw new Error('an entry that cannot be read'); } }); return a; };
+  for (const k of ['lights', 'blooms', 'waves']) for (const [what, v] of [['a getter that throws', GETTER], ['an entry that throws', unread]]) {
+    const got = at(k, v); if (got !== at(k, undefined)) bad.push('gradientAt, ' + k + ' with ' + what + ': ' + got.slice(0, 70));
+    let b; try { b = canon(A.blendG([[put(fresh(), k, v), 1]])); } catch (e) { b = 'threw ' + e.message; }
+    if (b !== canon(A.blendG([[put(fresh(), k, []), 1]]))) bad.push('blendG, ' + k + ' with ' + what + ': ' + b.slice(0, 70));
+  }
+  const film = (k, v) => {
+    st.grad = () => put(fresh(), k, v);
+    const av = L.createAvatar({ start: 'idle' }), out = [];
+    av.set(st.id);
+    for (let i = 0; i < 120; i++) { try { av.tick(1 / 60); } catch (e) { out.push('threw ' + e.message); continue; } const g = av.frame.light; out.push([av.frame.gClock, ...KEYS.map(q => g[q])].join(' ')); }
+    return out;
+  };
+  for (const k of KEYS) { const ref = film(k, 0.3); for (const [what, v] of firsts) { const o = film(k, v), i = o.findIndex((x, j) => x !== ref[j]); if (i >= 0) bad.push('the avatar, a ' + k + ' of ' + what + ' (frame ' + i + ': ' + o[i].slice(0, 50) + ')'); } }
+  drop(M);
+  /* A mark with no place (a NaN in a motion's picture) weighs nothing in the light read from the picture (massOf): a
+     ring with one dot at NaN throws the light the ring alone does */
+  const nan = ring('check-nan-in-light', 3, 'dot(ctx, NaN, 0, G.DOT);'), plain = ring('check-nan-in-light-not', 3);
+  for (const t of [0, 0.5, 1.3, 2.7]) { const a = canon(A.gradientAt(nan.st, t)), b = canon(A.gradientAt(plain.st, t)); if (a !== b) bad.push('a motion with a dot at NaN threw another light at ' + t + ' s: ' + a.slice(0, 60) + ', not ' + b.slice(0, 60)); }
+  drop(nan); drop(plain);
+  if (bad.length) fail('edge', 'a look read more than once, or one bad number costing more than itself: ' + bad.join('; '));
+  else console.log('  a motion\'s look is read once, each number and list on its own; a mark at NaN weighs nothing in its light');
+}
+{
+  /* The exports that take a light on its own take a number of its look that is a BigInt, a symbol, or that throws
+     as it is read, as none, and so an entry of its lists (presence, which lights Offline's ring of dots, and
+     paintGradient, the light drawn without WebGL, on a stand-in 2-D canvas that throws where a browser's does); blendG
+     weighs nothing by a weight that is not a number from 0 to 1, but takes one a hair above 1, as ease5 can give as a
+     fade ends. None of them throws. */
+  const bad = [], GETTER = Symbol('a getter that throws'), TOP = -Math.PI / 2;
+  const put = (o, k, v) => { if (v === undefined) delete o[k]; else if (v === GETTER) Object.defineProperty(o, k, { get() { throw new Error('a getter that throws'); }, enumerable: true, configurable: true }); else o[k] = v; return o; };
+  const thrower = { valueOf() { throw new Error('valueOf'); } };
+  const odd = [['a BigInt', 1n], ['a symbol', Symbol('s')], ['a valueOf that throws', thrower], ['a getter that throws', GETTER]];
+  const faint = () => ({ rim: 0.02, rimW: 0.4, lights: [{ a: TOP, d: 1.04, s: 0.5, al: 0.05 }], blooms: [{ r: 0.5, al: 0.04 }], waves: [{ r: 0.6, w: 0.1, al: 0.03 }] });
+  const flat = g => {
+    const out = [], grad = { addColorStop(at, c) { if (!/^rgba\(\d+,\d+,\d+,\d+(\.\d+)?\)$/.test(c)) throw new SyntaxError('not a colour: ' + c); out.push(c); } };
+    const ctx = new Proxy({}, { get: (o, k) => k === 'createRadialGradient' ? (...a) => { if (!a.every(Number.isFinite) || a[2] < 0 || a[5] < 0) throw new TypeError('a gradient at ' + a.join(', ')); out.push(a.map(v => v.toFixed(4)).join(' ')); return grad; } : () => {}, set: () => true });
+    try { A.paintGradient(ctx, g, 100, 100, 99, '129,255,175', 1, false); } catch (e) { return 'threw ' + e.message; }
+    return out.join(' | ');
+  };
+  const pres = g => { try { return A.presence(g); } catch (e) { return 'threw ' + e.message; } };
+  for (const k of ['rim', 'rimW']) for (const [what, v] of odd) {
+    if (flat(put(faint(), k, v)) !== flat(put(faint(), k, undefined))) bad.push('paintGradient, a ' + k + ' of ' + what + ': ' + flat(put(faint(), k, v)).slice(0, 60));
+    if (pres(put(faint(), k, v)) !== pres(put(faint(), k, undefined))) bad.push('presence, a ' + k + ' of ' + what + ': ' + pres(put(faint(), k, v)));
+  }
+  for (const [kind, keys] of [['lights', ['a', 'd', 's', 'al']], ['blooms', ['r', 'sx', 'sy', 'al']], ['waves', ['r', 'w', 'al']]]) for (const q of keys) for (const [what, v] of odd) {
+    const g = faint(); g[kind] = [put(Object.assign({}, g[kind][0], { al: 0.09 }), q, v), ...g[kind]];
+    if (pres(g) !== pres(faint())) bad.push('presence, a ' + kind.slice(0, -1) + ' with ' + what + ' for ' + q + ': ' + pres(g));
+  }
+  const good = { rim: 0.2, rimW: 0.4, hue: 0.1, flow: 0.6, warp: 1.1, sheen: 0.9, lights: [{ a: TOP, d: 1.04, s: 0.5, al: 0.3 }], blooms: [], waves: [] };
+  const other = { rim: 0.6, rimW: 0.2, hue: -0.4, flow: 2, warp: 0.7, sheen: 1.4, lights: [{ a: 1, d: 0.5, s: 0.3, al: 0.5 }], blooms: [{ r: 0.4, al: 0.5 }], waves: [] };
+  const blend = list => { try { return JSON.stringify(A.blendG(list)); } catch (e) { return 'threw ' + e.message; } }, alone = blend([[good, 0.5]]);
+  for (const [what, w] of [['a BigInt', 1n], ['a symbol', Symbol('w')], ['text', '0.5'], ['NaN', NaN], ['Infinity', Infinity], ['-1', -1], ['5', 5], ['an object', {}], ['a valueOf that throws', thrower]]) {
+    const got = blend([[good, 0.5], [other, w]]); if (got !== alone) bad.push('blendG, a weight of ' + what + ': ' + got.slice(0, 60));
+  }
+  if (!(A.blendG([[good, 1 + 2e-15]]).rim > 0.19)) bad.push('blendG left out a layer weighed 1 + 2e-15, as a fade can end');
+  if (bad.length) fail('edge', 'an export given an odd number in a light: ' + bad.join('; '));
+  else console.log('  presence, paintGradient and blendG take a BigInt, a symbol or a number that throws as none, and weigh nothing by an odd weight');
+}
+{
+  /* A mark with no place (NaN, as 0.3 sqrt(sin) gives for half the loop) is left out of the picture the avatar reads
+     (marksAt): through a change into such a motion, on it and out of it, the shader is given finite numbers only,
+     with either preset (it was given NaN in 120 frames of 420). */
+  const E = globalThis.INHERE;
+  const [m] = E.importMotion("add({ id: 'check-nan-mark', name: 'NaN mark', L: 2, draw(ctx, t) { ctx.fillStyle = INK; dot(ctx, 0.3 * Math.sqrt(Math.sin(TAU * t / 2)), 0, G.DOT); dot(ctx, -0.2, 0.1, G.DOT); } })", 'check-nan-mark.js');
+  const st = A.addState(m.id), bad = [];
+  for (let t = 0; t < 2; t += 0.05) if (!L.marksAt(st, t).main.every(k => k.d.every(Number.isFinite))) { bad.push('marksAt gave a mark at NaN at ' + t.toFixed(2) + ' s'); break; }
+  for (const preset of ['approved', 'liquid']) {
+    const av = L.createAvatar({ start: 'listening', liquid: preset }); let nf = 0, n = 0;
+    const step = () => { const fr = av.tick(1 / 60); n++; for (let i = 0; i < 16 * fr.n; i++) if (!Number.isFinite(fr.buf[i])) { nf++; break; } };
+    for (let f = 0; f < 30; f++) av.tick(1 / 60);
+    av.set(st.id); for (let f = 0; f < 300; f++) step();
+    av.set('thinking'); for (let f = 0; f < 120; f++) step();
+    if (nf || av.info().state !== 'thinking') bad.push(preset + ': ' + nf + ' frames of ' + n + ' gave the shader a number that is not finite, and it ended on ' + av.info().state);
+  }
+  A.removeState(st.id); E.removeMotion(m.id);
+  if (bad.length) fail('edge', 'a motion with no place for half its loop: ' + bad.join('; '));
+  else console.log('  a mark with no place is left out of the picture: the shader is given finite numbers only, on it and through changes');
+}
+{
+  /* Through the agent, a status sent in the same frame as the agent's own state (before it) plays as the agent's
+     state alone: power flipped and back in one frame while Turn off is on its way or plays, or while Turn on plays,
+     changes nothing (Turn off and Turn on used to start again); 2 s into Turn on the app started, the app's status
+     and then the agent powering on leave Turn on to play once, and the app's status and then the agent's Thinking
+     leave Thinking held behind Turn on, which plays to its end (it used to be cut short). */
+  const film = (av, n) => { const out = []; for (let f = 0; f < n; f++) { av.tick(1 / 60); out.push([av.frame.n, ...av.frame.buf.subarray(0, 16 * av.frame.n)]); } return out; };
+  const apart = (P, Q) => P.reduce((m, a, k) => { const b = Q[k]; if (a.length !== b.length) return Infinity; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m; }, 0);
+  const CLEAN = { power: 'off', recording: false, conversation: null, attention: null, tasks: [] }, bad = [];
+  const mk = () => { const ag = L.createAgent(), av = L.createAvatar({ agent: ag }); for (let i = 0; i < 120; i++) av.tick(1 / 60); return { ag, av }; };
+  for (const [what, setup, flip] of [
+    ['power on and off while Turn off is on its way', x => { x.ag.update({ power: 'off' }); for (let i = 0; i < 18; i++) x.av.tick(1 / 60); }, x => { x.ag.update({ power: 'on' }); x.ag.update({ power: 'off' }); }],
+    ['power on and off while Turn off plays', x => { x.ag.update({ power: 'off' }); for (let i = 0; i < 180; i++) x.av.tick(1 / 60); }, x => { x.ag.update({ power: 'on' }); x.ag.update({ power: 'off' }); }],
+    ['power off and on while Turn on plays', x => { x.ag.update({ power: 'off' }); for (let i = 0; i < 600; i++) x.av.tick(1 / 60); x.ag.update({ power: 'on' }); for (let i = 0; i < 120; i++) x.av.tick(1 / 60); }, x => { x.ag.update({ power: 'off' }); x.ag.update({ power: 'on' }); }]]) {
+    const a = mk(), b = mk(); setup(a); setup(b); flip(a);
+    const d = apart(film(a.av, 240), film(b.av, 240)); if (d) bad.push(what + ' (apart by ' + d + ')');
+    a.av.detach(); b.av.detach();
+  }
+  const ON = A.byId('on').len;
+  for (const first of ['listening', 'idle', 'off']) {
+    const mk2 = () => { const ag = L.createAgent({ status: CLEAN }), av = L.createAvatar({ agent: ag }); for (let i = 0; i < 60; i++) av.tick(1 / 60); av.set('on'); for (let i = 0; i < 120; i++) av.tick(1 / 60); return { ag, av }; };
+    const two = mk2(), one = mk2();
+    two.av.set(first); two.ag.update({ power: 'on' }); one.ag.update({ power: 'on' });
+    const d = apart(film(two.av, Math.round((ON + 1) * 60)), film(one.av, Math.round((ON + 1) * 60))); if (d) bad.push('2 s into Turn on the app started, ' + first + ' and then the agent powering on (apart by ' + d + ')');
+    two.av.detach(); one.av.detach();
+  }
+  for (const first of ['listening', 'idle', 'orb-weaving']) {
+    const mk3 = () => { const ag = L.createAgent(), av = L.createAvatar({ agent: ag }); for (let i = 0; i < 60; i++) av.tick(1 / 60); av.set('on'); for (let i = 0; i < 120; i++) av.tick(1 / 60); return { ag, av }; };
+    const two = mk3(), one = mk3();
+    two.av.set(first); two.ag.update({ conversation: 'thinking' }); one.ag.update({ conversation: 'thinking' });
+    const d = apart(film(two.av, 420), film(one.av, 420)); if (d || two.av.info().state !== 'thinking') bad.push('2 s into Turn on, ' + first + ' and then the agent\'s Thinking (apart by ' + d + ', ending on ' + two.av.info().state + ')');
+    two.av.detach(); one.av.detach();
+  }
+  if (bad.length) fail('edge', 'a status and then the agent\'s state in one frame did not play as the agent\'s state alone: ' + bad.join('; '));
+  else console.log('  a status and then the agent\'s state in one frame play as the agent\'s state alone (power flipped, Turn on held)');
+}
+{
+  /* A status the agent sends from inside its tick (a listener that powers off as it hears a change the agent timed)
+     plays as one the app sends straight after that frame, also in the frames where Turn on's drops come and go
+     (0.35, 3.35, 4.0 and 7.15 s into it), where the avatar sets its drops to the picture's marks */
+  const bad = [];
+  const mk = (K, inside) => {
+    const ag = L.createAgent({ minDwell: 0, debounce: 14.5 / 60 }); let armed = false;
+    if (inside) ag.on('state', s => { if (armed && s === 'working') { armed = false; ag.update({ power: 'off' }); } });
+    const av = L.createAvatar({ agent: ag }), frames = [], ns = [];
+    for (let i = 0; i < 30; i++) av.tick(1 / 60);
+    av.set('on');
+    for (let f = 0; f < K + 150; f++) {
+      if (f === K - 14) { armed = true; ag.update({ task: { kind: 'act', label: 'x' } }); }
+      av.tick(1 / 60);
+      if (!inside && armed && ag.state === 'working') { armed = false; ag.update({ power: 'off' }); }
+      const i = av.info(); frames.push([av.frame.n, ...av.frame.buf.subarray(0, 16 * av.frame.n)]); ns.push({ n: av.frame.n, on: i.state === 'on' && !i.transition, t: i.t });
+    }
+    av.detach();
+    return { frames, ns };
+  };
+  const probe = mk(1000, false).ns;
+  for (const cross of [0.35, 3.35, 4.0, 7.15]) {
+    const K = probe.findIndex((r, f) => f > 0 && r.on && r.t >= cross - 0.05 && probe[f - 1].on && r.n !== probe[f - 1].n);
+    if (K < 0) { bad.push('Turn on\'s drops did not change near ' + cross + ' s'); continue; }
+    const a = mk(K, true).frames, b = mk(K, false).frames, f = a.findIndex((P, k) => P.length !== b[k].length || P.some((v, i) => v !== b[k][i]));
+    if (f >= 0) bad.push(cross + ' s into Turn on (frame ' + K + '): apart from frame ' + f);
+  }
+  if (bad.length) fail('edge', 'a status the agent sent inside its tick did not play as one sent after the frame: ' + bad.join('; '));
+  else console.log('  a status the agent sends inside its tick plays as one sent after the frame, as Turn on\'s drops come and go');
+}
+{
+  /* With two avatars following one agent, the one that drives its clock (the first) is ticked last in each frame, as
+     the README asks: the two then show every change in the same frame (ticked first, the other ran a frame ahead) */
+  const ag = L.createAgent(), a = L.createAvatar({ agent: ag }), b = L.createAvatar({ agent: ag });
+  const script = [[1, () => ag.update({ conversation: 'listening' })], [2.5, () => ag.update({ conversation: null })], [4, () => ag.update({ tasks: [{ kind: 'search', label: 'x' }] })], [6, () => ag.done('x')], [14, () => ag.update({ power: 'off' })], [18, () => ag.update({ power: 'on' })]];
+  let k = 0, apartAt = -1;
+  for (let f = 0; f < 30 * 60 && apartAt < 0; f++) {
+    while (k < script.length && script[k][0] <= f / 60) script[k++][1]();
+    b.tick(1 / 60); a.tick(1 / 60);
+    if (a.frame.n !== b.frame.n || a.frame.buf.subarray(0, 16 * a.frame.n).some((v, i) => v !== b.frame.buf[i])) apartAt = f;
+  }
+  a.detach(); b.detach();
+  if (apartAt >= 0) fail('edge', 'two avatars following one agent, the driver ticked last, were apart at frame ' + apartAt);
+  else console.log('  two avatars following one agent, the one driving ticked last, show each change in the same frame');
+}
+{
+  /* The chip says what the agent shows. A 'state' listener that answers with a status the rules hold back (the
+     conversation it hears begin ends at once; a task as Idle comes) leaves the line on the state the agent is in, not
+     the one before (it kept that for the minDwell). And a 'caption' listener that makes an urgent change as it hears
+     a line (the app speaks up as it hears the task is done) has the listeners after it hear the lines in order,
+     ending with the newest (they heard the new line first and then the old one, and kept the old one). */
+  const C = L.CAPTIONS.zh, bad = [];
+  {
+    const ag = L.createAgent(); let armed = false;
+    ag.on('state', s => { if (armed && s === 'listening') { armed = false; ag.update({ conversation: null }); } });
+    const av = L.createAvatar({ agent: ag });
+    for (let i = 0; i < 120; i++) av.tick(1 / 60);
+    armed = true; ag.update({ conversation: 'listening' });
+    let n = 0; if (ag.caption !== C.listening) n++;
+    for (let i = 0; i < 120; i++) { av.tick(1 / 60); if (ag.state === 'listening' && ag.caption !== C.listening) n++; }
+    if (n) bad.push('Listening ended as it was heard: ' + n + ' frames on Listening with the line ' + ag.caption);
+    av.detach();
+  }
+  {
+    const ag = L.createAgent(); let armed = false;
+    ag.on('state', s => { if (armed && s === 'idle') { armed = false; ag.update({ tasks: [{ kind: 'search', label: 'x' }] }); } });
+    const av = L.createAvatar({ agent: ag });
+    ag.update({ conversation: 'speaking' }); for (let i = 0; i < 120; i++) av.tick(1 / 60);
+    armed = true; ag.update({ conversation: null });
+    let n = 0;
+    for (let i = 0; i < 90; i++) { av.tick(1 / 60); if (ag.state === 'idle' && ag.caption !== C.idle) n++; }
+    if (n) bad.push('a task as Idle came: ' + n + ' frames on Idle with the line ' + ag.caption);
+    av.detach();
+  }
+  {
+    const ag = L.createAgent();
+    ag.on('caption', c => { if (c.state === 'complete') ag.update({ conversation: 'speaking' }); });
+    const av = L.createAvatar({ agent: ag }), heard = [];
+    ag.on('caption', c => heard.push(c.text));
+    for (let i = 0; i < 120; i++) av.tick(1 / 60);
+    ag.update({ task: { kind: 'act', label: 'mail' } }); for (let i = 0; i < 120; i++) av.tick(1 / 60);
+    ag.done('mail');
+    let n = 0; for (let i = 0; i < 120; i++) { av.tick(1 / 60); if (heard[heard.length - 1] !== ag.caption) n++; }
+    if (n) bad.push('a caption listener spoke up as the task was done: the one after it ended on ' + heard[heard.length - 1] + ', not ' + ag.caption + ' (' + n + ' frames)');
+    av.detach();
+  }
+  if (bad.length) fail('edge', 'the chip\'s line: ' + bad.join('; '));
+  else console.log('  the chip keeps the agent\'s line when a listener answers a change, and its listeners hear the lines in order');
+}
+{
+  /* A 'change' listener (or onChange) that calls set() as it hears of a state has the new state told to every
+     listener at once, and the old one no further: the listeners after it hear the states in order, ending with the
+     one the avatar shows (they heard the new state first and then the old one) */
+  const bad = [];
+  for (const via of ['a listener', 'onChange']) {
+    const av = L.createAvatar({ start: 'idle' }), heard = []; let armed = true;
+    const answer = s => { if (armed && s === 'listening') { armed = false; av.set('thinking'); } };
+    if (via === 'onChange') av.onChange = answer; else av.on('change', answer);
+    av.on('change', s => heard.push(s));
+    for (let i = 0; i < 30; i++) av.tick(1 / 60);
+    av.set('listening');
+    for (let i = 0; i < 30; i++) av.tick(1 / 60);
+    if (heard[heard.length - 1] !== av.state() || heard.indexOf('listening') > heard.indexOf('thinking')) bad.push(via + ' that set Thinking as it heard of Listening: the one after it heard ' + heard.join(', ') + ' (the avatar shows ' + av.state() + ')');
+  }
+  if (bad.length) fail('edge', 'the change listeners: ' + bad.join('; '));
+  else console.log('  a change listener that calls set() leaves the listeners after it hearing the states in order');
+}
+{
+  /* jump(id, t) takes a time that is not a finite number (text, NaN, Infinity, a BigInt, an object) as 0: the avatar
+     goes on as jump(id, 0) does, and follows set() after it (it used to give the shader NaN, or throw, for good) */
+  const film = (av, n) => { const out = []; for (let f = 0; f < n; f++) { av.tick(1 / 60); out.push([av.frame.n, ...av.frame.buf.subarray(0, 16 * av.frame.n)].join()); } return out; };
+  const bad = [];
+  for (const id of ['speaking', 'complete', 'orb-working']) {
+    const ref = L.createAvatar({ start: 'idle' }); ref.jump(id, 0); const want = film(ref, 90);
+    for (const [what, t] of [['Infinity', Infinity], ['NaN', NaN], ['text', '2'], ['a BigInt', 2n], ['an object', {}], ['-Infinity', -Infinity]]) {
+      const av = L.createAvatar({ start: 'idle' }); let got;
+      try { av.jump(id, t); got = film(av, 90); av.set('thinking'); for (let i = 0; i < 120; i++) av.tick(1 / 60); } catch (e) { got = ['threw ' + e.message]; }
+      if (got.some((x, i) => x !== want[i]) || av.info().state !== 'thinking') bad.push('jump(' + id + ', ' + what + '): ' + (got[0].startsWith('threw') ? got[0] : 'not as jump(' + id + ', 0), ending on ' + av.info().state));
+    }
+  }
+  if (bad.length) fail('edge', 'jump() with a time that is no number: ' + bad.join('; '));
+  else console.log('  jump(id, t) with a time that is no finite number goes on as jump(id, 0)');
 }
 console.log(failed ? failed + ' problem(s)' : 'all good');
 process.exit(failed ? 1 : 0);
