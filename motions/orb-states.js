@@ -39,7 +39,8 @@
   const TURN = Math.PI * 2, RAD = G.RING, TEN = 10;
   /* The shape of every loop: a beat on the dot, the peel out, the movement, the gather, a beat on the dot.
      OPEN, CLOSE and SWEEP are the tool's own timings for a change of state (0.62s out, 0.5s in, each shape
-     0.02s after the one before it, clockwise from the top), so these openings look like any other change. */
+     0.02s after the one before it, clockwise from the top), so these openings look like any other change.
+     Solving, a long task, peels out and gathers back the same way round at its own slower pace (SOLVE_PACE). */
   const HOME = 0.12, OPEN = 0.62, CLOSE = 0.5, SWEEP = 0.02, TAIL = 0.25;
   const frac = x => x - Math.floor(x);
   function hashD(a, b) { const h = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return h - Math.floor(h); }
@@ -67,10 +68,12 @@
   /* One state. span(p): seconds of movement between the two beats on the dot.
      figure(tau, p, q, t): the main marks' places at tau seconds into the movement, each [x, y, z, size, square, turn]
      with x, y, z on a sphere of the ring's size (z -1 far, 1 near). A place may carry .cap = [half width, half
-     height] to be an upright capsule, .flat for a mark that is not shaped by depth, .swell to scale it.
-     fig.trim(ctx, u) draws the trim at u of its size. */
-  function outing(id, name, note, span, params, figure, more) {
-    const DEF = {}, kept = {};
+     height] to be an upright capsule, .flat for a mark that is not shaped by depth, .swell to scale it, .fade to
+     scale all of it once it is a tenth of the way out of the dot, the dot's own size it still carries included.
+     fig.trim(ctx, u) draws the trim at u of its size. pace, if given, is { open, close, sweep } in place of
+     OPEN, CLOSE and SWEEP, for a state that peels out and gathers back slower. */
+  function outing(id, name, note, span, params, figure, more, pace) {
+    const DEF = {}, kept = {}, OP = pace ? pace.open : OPEN, CL = pace ? pace.close : CLOSE, SW = pace ? pace.sweep : SWEEP;
     for (const k in params) DEF[k] = params[k].value;
     add(Object.assign({
       id, name, from: 'circle', to: 'circle', via: 'circle', params,
@@ -80,15 +83,15 @@
         p = p || DEF;
         const S = span(p), tau = clamp(t - HOME, 0, S), q = snapTo(S), fig = figure(tau, p, q, t), n = fig.length;
         const key = Object.keys(p).map(k => p[k]).join(','), k0 = kept[key] || (kept[key] = { out: turns(figure(0, p, q, 0)), back: turns(figure(S, p, q, HOME + S)) });
-        const shut = S - CLOSE - (n - 1) * SWEEP;
+        const shut = S - CL - (n - 1) * SW;
         ctx.fillStyle = INK;
-        if (fig.trim) { const u = ease5((tau - OPEN * 0.75) / 0.4) * (1 - ease5((tau - (shut - 0.4)) / 0.35)); trim(() => fig.trim(ctx, u)); }
+        if (fig.trim) { const u = ease5((tau - OP * 0.75) / 0.4) * (1 - ease5((tau - (shut - 0.4)) / 0.35)); trim(() => fig.trim(ctx, u)); }
         for (let j = 0; j < n; j++) {
-          const f = fig[j], e = ease5((tau - k0.out[j] * SWEEP) / OPEN) * (1 - ease5((tau - shut - k0.back[j] * SWEEP) / CLOSE));
-          const d = clamp((f[2] + 1) / 2, 0, 1), x = f[0] * e * RAD, y = f[1] * e * RAD, deep = f.flat ? 1 : far(p, d);
+          const f = fig[j], e = ease5((tau - k0.out[j] * SW) / OP) * (1 - ease5((tau - shut - k0.back[j] * SW) / CL));
+          const d = clamp((f[2] + 1) / 2, 0, 1), x = f[0] * e * RAD, y = f[1] * e * RAD, deep = f.flat === true ? 1 : far(p, d);
           if (f.cap) capsule(ctx, x, y, lerp(G.R, f.cap[0], e), lerp(G.R, f.cap[1], e));
-          else mark(ctx, x, y, lerp(G.R, G.DOT * (p.size == null ? 1 : p.size) * deep * (f[3] == null ? 1 : f[3]) * (f.swell == null ? 1 : f.swell), e),
-            clamp(e * ((f.flat ? 0 : (p.square == null ? 1 : p.square) * ease5(1 - d)) + (f[4] || 0)), 0, 1), f[5] || 0);
+          else mark(ctx, x, y, lerp(G.R, G.DOT * (p.size == null ? 1 : p.size) * deep * (f[3] == null ? 1 : f[3]) * (f.swell == null ? 1 : f.swell), e) * (f.fade == null ? 1 : lerp(1, f.fade, ease5(e / 0.1))),
+            clamp(e * ((f.flat === true ? 0 : (p.square == null ? 1 : p.square) * ease5(1 - d)) + (f[4] || 0)), 0, 1), f[5] || 0);
         }
       }
     }, more));
@@ -146,8 +149,14 @@
       return WAVE.map(g => { const w = lv[g[3]], rr = 0.93 + 0.11 * o.amp * w, p = pt(g[0] * rr, g[1] * rr, g[2] * rr), f = [p[0], p[1], p[2] / rr, 0.92]; f.swell = 1 + 0.55 * o.amp * w; return f; });
     });
 
-  /* ---------- Solving: two layers of five scramble in clicks, then solve ---------- */
-  const SLOT = 0.32, REST = 0.7, LEAD = 0.9;
+  /* ---------- Solving: two layers of five scramble a move at a time, then solve ----------
+     A long task, so it takes its time (tempo: calm). Each move turns over MOVE seconds with the system's ease
+     (ease5, where the library's machine ease-out set off at full speed, a click) and rests PAUSE seconds before the
+     next; 4 moves out and 4 back (it was 6 and 6, each a 0.23 s click every 0.32 s); a slower swell
+     once solved, then a still moment; and the peel out of the dot and the gather back into it slower than a change of
+     state (SOLVE_PACE), with a rest on the open figure before the first move. One loop is 11.00 s (it was 6.51). */
+  const MOVE = 0.7, PAUSE = 0.15, SLOT = MOVE + PAUSE, LEAD = 1.665, SETTLE = 0.8, STILL = 0.25;
+  const SOLVE_PACE = { open: 0.95, close: 0.8, sweep: 0.035 };
   const SEATS = [];
   for (let j = 0; j < 5; j++) SEATS.push([0.888 * Math.cos(j / 5 * TURN), 0.46, 0.888 * Math.sin(j / 5 * TURN)]);
   for (let j = 0; j < 5; j++) SEATS.push([0.888 * Math.cos((j + 0.5) / 5 * TURN), -0.46, 0.888 * Math.sin((j + 0.5) / 5 * TURN)]);
@@ -163,21 +172,21 @@
     const c = Math.cos(ang), s = Math.sin(ang), d = (k[0] * p[0] + k[1] * p[1] + k[2] * p[2]) * (1 - c);
     return [p[0] * c + (k[1] * p[2] - k[2] * p[1]) * s + k[0] * d, p[1] * c + (k[2] * p[0] - k[0] * p[2]) * s + k[1] * d, p[2] * c + (k[0] * p[1] - k[1] * p[0]) * s + k[2] * d];
   }
-  outing('orb-solving', 'Solving', 'The dot opens into two layers of five soft squares. They scramble in clicks, a layer turning one place or two neighbours trading places, then every move runs back and it rests solved. The dots in hand turn round and swell.',
-    o => LEAD + 2 * Math.round(o.moves) * SLOT + REST + CLOSE + 0.2,
-    { moves: P('Moves', 2, 12, 1, 6), hand: P('Dots in hand', 0, 1, 0.01, 0.8), size: SIZE, square: P('Square marks', 0, 1, 0.01, 1), depth: DEPTH },
+  outing('orb-solving', 'Solving', 'The dot opens into two layers of five soft squares. They scramble one unhurried move at a time, a layer turning one place or two neighbours trading places, each settling before the next; then every move runs back and it rests solved. The dots in hand turn round and swell.',
+    o => LEAD + 2 * Math.round(o.moves) * SLOT + SETTLE + STILL + SOLVE_PACE.close + (TEN - 1) * SOLVE_PACE.sweep,
+    { moves: P('Moves', 2, 12, 1, 4), hand: P('Dots in hand', 0, 1, 0.01, 0.8), size: SIZE, square: P('Square marks', 0, 1, 0.01, 1), depth: DEPTH },
     (tau, o, q) => {
-      const count = Math.round(o.moves), tc = tau - LEAD, pt = view(tau * q(0.6), 0.5 + 0.08 * Math.sin(tau * q(1.2)));
+      const count = Math.round(o.moves), tc = tau - LEAD, pt = view(tau * q(0.6), 0.5 + 0.08 * Math.sin(tau * q(0.6)));
       const amount = new Array(count).fill(0);
       let active = -1, cl = 0;
       if (tc >= 0 && tc < 2 * count * SLOT) {
         const slot = Math.min(2 * count - 1, Math.floor(tc / SLOT));
-        cl = Math.min(1, (tc - slot * SLOT) / SLOT / 0.72);
-        const ep = 1 - Math.pow(1 - cl, 3);          /* the library's machine ease-out */
+        cl = Math.min(1, (tc - slot * SLOT) / MOVE);
+        const ep = ease5(cl);                        /* the system's ease: no move sets off at full speed */
         if (slot < count) { for (let i = 0; i < slot; i++) amount[i] = 1; amount[slot] = ep; active = slot; }
         else { const k = 2 * count - 1 - slot; for (let i = 0; i < k; i++) amount[i] = 1; amount[k] = 1 - ep; active = k; }
       }
-      const busy = active < 0 ? 0 : bell(cl), settle = bell(clamp((tc - 2 * count * SLOT) / 0.45, 0, 1));
+      const busy = active < 0 ? 0 : bell(cl), settle = bell(clamp((tc - 2 * count * SLOT) / SETTLE, 0, 1));
       return SEATS.map(seat => {
         let p = seat, inHand = false;
         for (let i = 0; i < count; i++) {
@@ -192,7 +201,7 @@
         f.flat = true;           /* square because settled, not because it is behind */
         return f;
       });
-    });
+    }, undefined, SOLVE_PACE);
 
   /* ---------- Connecting: the ring wires itself up, link by link, and a signal runs round it ----------
      The library's constellation, on the avatar's own ring: each dot reaches out to the next, clockwise, with a
@@ -233,6 +242,8 @@
     });
 
   /* ---------- Weaving: the ten run pole to pole along three strands that plait ---------- */
+  /* A bead shrinks away at one pole and grows again at the other (.fade), also while it peels out of the dot or gathers
+     back into it, so it is never seen leaping from pole to pole on its way */
   outing('orb-weaving', 'Weaving', 'The dot opens into ten beads that run along three strands winding round a sphere and trading places, like a plait. Each bead shrinks away at one pole and grows again on the next strand.',
     () => 10,
     { turns: P('Turns', 0.5, 2.5, 0.05, 1), weave: P('Weave', 0, 2, 0.01, 1), size: SIZE, square: SQUARE, depth: DEPTH },
@@ -242,7 +253,9 @@
         const s = ((i + 0.5) / TEN * 3 + 3 * tau / S) % 3, strand = Math.floor(s), u = (frac(s) * 2 - 1) * 0.96, phase = strand / 3 * TURN;
         const surf = Math.sqrt(Math.max(0, 1 - u * u)), a = u * Math.PI * o.turns + phase, w = 1 + 0.085 * o.weave * Math.sin(u * Math.PI * o.turns * 2 + phase * 2 + tau * rate);
         const p = pt(Math.cos(a) * surf * w, u * w, Math.sin(a) * surf * w);
-        fig.push([p[0], p[1], p[2] / w, Math.max(0.02, ease5((0.96 - Math.abs(u)) / 0.2))]);
+        const f = [p[0], p[1], p[2] / w];
+        f.fade = Math.max(0.02, ease5((0.96 - Math.abs(u)) / 0.2));
+        fig.push(f);
       }
       return fig;
     });

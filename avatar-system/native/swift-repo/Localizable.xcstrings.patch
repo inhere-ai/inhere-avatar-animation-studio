@@ -1,0 +1,219 @@
+--- a/AgentComputer/Resources/Localizable.xcstrings
++++ b/AgentComputer/Resources/Localizable.xcstrings
+@@ -30570,7 +30570,61 @@
+           "stringUnit" : {
+             "state" : "translated",
+             "value" : "竖起耳朵听着"
++          }
++        }
++      }
++    },
++    "resident.avatar.localOnly" : {
++      "comment" : "Personal agent status line at rest while Only Local is on",
++      "extractionState" : "manual",
++      "localizations" : {
++        "en" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "Only Local · nothing is sent to cloud models"
++          }
++        },
++        "zh-Hans" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "仅本地 · 不会发给云端模型"
++          }
++        }
++      }
++    },
++    "resident.avatar.longTask" : {
++      "comment" : "Personal agent status line while a long-horizon task runs",
++      "extractionState" : "manual",
++      "localizations" : {
++        "en" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "Working step by step"
++          }
++        },
++        "zh-Hans" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "正在一步步做"
++          }
++        }
++      }
++    },
++    "resident.avatar.off" : {
++      "comment" : "Personal agent status line while the avatar shuts down",
++      "extractionState" : "manual",
++      "localizations" : {
++        "en" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "Goodbye"
+           }
++        },
++        "zh-Hans" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "再见"
++          }
+         }
+       }
+     },
+@@ -30591,6 +30645,24 @@
+         }
+       }
+     },
++    "resident.avatar.on" : {
++      "comment" : "Personal agent status line while the avatar starts up",
++      "extractionState" : "manual",
++      "localizations" : {
++        "en" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "Hello, I’m here"
++          }
++        },
++        "zh-Hans" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "你好，我来了"
++          }
++        }
++      }
++    },
+     "resident.avatar.pending" : {
+       "comment" : "Personal agent status line when nothing runs but things wait on the owner",
+       "extractionState" : "manual",
+@@ -30617,10 +30689,82 @@
+           "stringUnit" : {
+             "state" : "translated",
+             "value" : "有 %lld 件事等你"
++          }
++        }
++      }
++    },
++    "resident.avatar.recording" : {
++      "comment" : "Personal agent status line while recording; the argument is the elapsed time, such as 03:12",
++      "extractionState" : "manual",
++      "localizations" : {
++        "en" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "Recording %@"
++          }
++        },
++        "zh-Hans" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "正在录音 %@"
++          }
++        }
++      }
++    },
++    "resident.avatar.remembering" : {
++      "comment" : "Personal agent status line while it writes to its memory",
++      "extractionState" : "manual",
++      "localizations" : {
++        "en" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "Remembering"
+           }
++        },
++        "zh-Hans" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "正在记下来"
++          }
+         }
+       }
+     },
++    "resident.avatar.scheduling" : {
++      "comment" : "Personal agent status line while it adds a trigger",
++      "extractionState" : "manual",
++      "localizations" : {
++        "en" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "Adding a trigger"
++          }
++        },
++        "zh-Hans" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "正在添加触发器"
++          }
++        }
++      }
++    },
++    "resident.avatar.searching" : {
++      "comment" : "Personal agent status line while it searches",
++      "extractionState" : "manual",
++      "localizations" : {
++        "en" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "Searching"
++          }
++        },
++        "zh-Hans" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "正在搜索"
++          }
++        }
++      }
++    },
+     "resident.avatar.sleeping" : {
+       "comment" : "Personal agent status line late at night when nothing is going on",
+       "extractionState" : "manual",
+@@ -30635,10 +30779,46 @@
+           "stringUnit" : {
+             "state" : "translated",
+             "value" : "睡着了…"
++          }
++        }
++      }
++    },
++    "resident.avatar.speaking" : {
++      "comment" : "Personal agent status line while it writes its reply",
++      "extractionState" : "manual",
++      "localizations" : {
++        "en" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "Answering…"
++          }
++        },
++        "zh-Hans" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "正在回答…"
+           }
+         }
+       }
+     },
++    "resident.avatar.transcribing" : {
++      "comment" : "Personal agent status line while it transcribes a recording",
++      "extractionState" : "manual",
++      "localizations" : {
++        "en" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "Transcribing…"
++          }
++        },
++        "zh-Hans" : {
++          "stringUnit" : {
++            "state" : "translated",
++            "value" : "正在转写…"
++          }
++        }
++      }
++    },
+     "resident.avatar.waiting" : {
+       "extractionState" : "manual",
+       "localizations" : {

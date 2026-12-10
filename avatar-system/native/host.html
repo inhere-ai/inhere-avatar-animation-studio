@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- One CSS pixel is one point; no pinch or double-tap zoom. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+<title>InHere liquid avatar</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: default; }
+  /* the one view fills the page; it sizes its drawing buffer from this size and devicePixelRatio */
+  canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<canvas id="avatar" aria-hidden="true"></canvas>
+
+<!--
+  The bridge page for a native host (native/LiquidAvatarView.swift; NATIVE-INTEGRATION.md). It sits next to
+  states-runtime.js and liquid-avatar.js, copied unchanged from avatar-system/.
+
+  In: the host calls window.InHereBridge.call(name, args) with callAsyncJavaScript, the command's name and its
+  arguments passed as values (args is a JSON array), never spliced into the script:
+    boot(config)          once: { surface, ink, paper, status, still, run } (ink, paper: CSS colours; status: the
+                          full status, as agent.update takes it). Creates one agent, one avatar and one view.
+    apply(done, status, failed, hop)
+                          the full status. With the power on: done() that many times (at most 16, no label),
+                          failed() once if failed is above 0 (no label), hop(kind) once if hop is a kind and the
+                          page is not still, then the status: one call, one frame. With the power off: the status
+                          alone, so a finish, a failure or a hop sent with it is dropped
+    run(on)               start or stop the avatar (stopped, nothing ticks: urgent changes are still announced,
+                          held ones wait)
+    still(on)             a still picture of each state instead of motion (reduced motion)
+    look(ink, paper)      new colours, same view
+    lean(x, y)            the app surface's ink leans toward a point, x and y from -1 to 1; null, null: none
+  Out: window.webkit.messageHandlers.inhere.postMessage(message):
+    { type: 'ready', webgl2, dpr, state, line }  booted and drawn once; line as in 'line'
+    { type: 'state', state }                the state the agent announces
+    { type: 'line', state }                 the agent's line changed: the state it speaks for (Turn on's while
+                                            Turn on holds the next state). Never its text or a label
+    { type: 'error', kind, message, stack }  each failure once
+  No caption text and no bubbles: the host writes its own words from the line's state (native/AvatarLine.swift).
+-->
+
+<script>
+/* Before the libraries, so a failure while they load reaches the host too. */
+(function () {
+  'use strict';
+  var handlers = window.webkit && window.webkit.messageHandlers, H = handlers && handlers.inhere;
+  var post = function (m) { try { if (H) H.postMessage(m); } catch (e) { /* a message that cannot be cloned is dropped */ } };
+  var seen = {};
+  /* each failure once: a frame that throws would throw again every frame */
+  var report = function (kind, message, stack) {
+    message = String(message == null ? '' : message).slice(0, 500);
+    if (seen[kind + ':' + message]) return;
+    seen[kind + ':' + message] = true;
+    post({ type: 'error', kind: kind, message: message, stack: String(stack || '').slice(0, 2000) });
+  };
+  var text = function (args) { return Array.prototype.map.call(args, function (a) { return a && a.stack ? a.stack : String(a); }).join(' '); };
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window && t.src) { report('resource', 'failed to load ' + t.src); return; }
+    report('error', e.message || (e.error && e.error.message), e.error && e.error.stack);
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; report('rejection', r && r.message ? r.message : r, r && r.stack); });
+  /* the avatar reports a failing listener with console.error, and a colour it cannot read with console.warn */
+  ['error', 'warn'].forEach(function (level) {
+    var f = console[level];
+    console[level] = function () { report('console', text(arguments)); return f.apply(console, arguments); };
+  });
+  window.__inhereHost = { post: post, report: report };
+})();
+</script>
+
+<script src="states-runtime.js"></script>
+<script src="liquid-avatar.js"></script>
+
+<script>
+(function () {
+  'use strict';
+  var post = window.__inhereHost.post, report = window.__inhereHost.report;
+  var L = window.InHereLiquid, AV = window.InHereAvatar;
+  if (!L || !AV) { report('setup', 'states-runtime.js and liquid-avatar.js must sit next to this page'); return; }
+
+  /* Still pictures: how far into each state's own picture (seconds) its still is taken. Proposed for design
+     review (NATIVE-INTEGRATION.md, "Still mode"). Complete is taken at SEEN (the tick has landed and swelled),
+     so the agent never waits for it; Turn off shows the empty screen. The last seven are the studio's picks from
+     a scan of each picture against the other 21 stills (Pending's is calm whatever the count); orb-solving's,
+     stumble's, hop's and scheduling's were picked again the same way for their calmer pictures (11, 4.794,
+     3.525 and 11.685 s long): a move in hand, the heap held, the top of the jump, a trade half done. */
+  var POSE = {
+    on: 4, idle: 3, listening: 1.5, recording: 4.5, speaking: 3.5, thinking: 2.5, working: 1.5,
+    complete: L.SEEN.complete, attention: 0.45, 'orb-working': 3, 'orb-searching': 3, 'orb-listening': 2,
+    'orb-solving': 6.3, 'orb-weaving': 3,
+    pending: 3, night: 16.2, adrift: 6, found: 1.7,
+    stumble: 3.3, hop: 1.65, scheduling: 5.3
+  };
+
+  var canvas = document.getElementById('avatar');
+  var surface = 'app', agent = null, avatar = null, view = null;
+  var running = false, still = false, raf = 0, last = null, timer = 0, tickedAt = 0;
+  /* the state the agent's line speaks for, as last posted */
+  var line = null;
+
+  var colour = function (x) { return typeof x === 'string' && x ? x : undefined; };
+  var seconds = function () { return performance.now() / 1000; };
+  /* a whole number from 0 to most; anything else is 0 */
+  var count = function (x, most) { x = Math.floor(Number(x)); return x > 0 ? Math.min(most, x) : 0; };
+  /* one of the table's own keys (not one an object inherits, such as 'constructor') */
+  var own = function (table, key) { return typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key); };
+  /* a hop's kind: a word, never text */
+  var KIND = /^[a-z][a-zA-Z0-9-]{0,31}$/;
+
+  /* The status, every field, in the shapes the agent reads (liquid-avatar.js, agent.update); a field the host
+     leaves out is cleared. Kinds, flags and counts only: attention is {} and tasks carry no labels. */
+  var CONVERSATION = { listening: 1, thinking: 1, speaking: 1 };
+  function full(s) {
+    s = s && typeof s === 'object' ? s : {};
+    var tasks = Array.isArray(s.tasks) ? s.tasks.slice(0, 32) : [];
+    return {
+      power: s.power === 'off' ? 'off' : 'on',
+      recording: s.recording === true,
+      conversation: own(CONVERSATION, s.conversation) ? s.conversation : null,
+      attention: s.attention ? {} : null,
+      tasks: tasks.map(function (k) { return { kind: k && own(L.TASKS, k.kind) ? k.kind : 'act' }; }),
+      offline: s.offline === true,
+      pending: count(s.pending, 1e6),
+      night: s.night === true,
+      reach: s.reach === 'lost' ? 'lost' : null
+    };
+  }
+
+  /* one step and one picture, inside this page's own try/catch: under file:// an exception thrown inside
+     liquid-avatar.js reaches window.onerror only as "Script error.", while here it keeps its message */
+  function frame(dt) { try { avatar.tick(dt); avatar.render(); } catch (e) { report('frame', e && e.message, e && e.stack); } }
+  /* display frames, as avatar.start() runs them: the next is asked for first, and dt is capped at 0.1 s */
+  function loop(t) { raf = requestAnimationFrame(loop); var dt = last == null ? 0 : Math.min(0.1, (t - last) / 1000); last = t; frame(dt); }
+  /* In still mode the avatar is paused, so its pictures stand still, and it is ticked four times a second in
+     real time: the agent's clock (the boot, a one-shot's hold, a held change) and the light's mix move on. */
+  function slow() { var t = seconds(); frame(Math.min(1, t - tickedAt)); tickedAt = t; }
+  /* the still of the state the agent is in: its picture at POSE, with no change (Turn off: the empty screen) */
+  function pose() {
+    var id = agent.state;
+    try { avatar.jump(id === 'off' ? 'blank' : id, POSE[id] || 0); } catch (e) { report('still', e && e.message, e && e.stack); }
+    frame(0);
+  }
+  function paint() { document.documentElement.style.background = view.opts.paper || 'transparent'; }
+
+  /* start or stop what moves the avatar, from running and still */
+  function sync() {
+    if (raf) cancelAnimationFrame(raf);
+    if (timer) clearInterval(timer);
+    raf = 0; timer = 0; last = null;
+    avatar.paused = still;
+    if (!running) return;
+    if (still) { tickedAt = seconds(); timer = setInterval(slow, 250); }
+    else raf = requestAnimationFrame(loop);
+  }
+
+  var commands = {
+    boot: function (c) {
+      if (agent) throw new Error('already booted');
+      c = c && typeof c === 'object' ? c : {};
+      surface = own(L.SURFACES, c.surface) ? c.surface : 'app';
+      /* an agent created with the power off starts dark (its avatar shows nothing), not with Turn off; one
+         created on starts in the state its status resolves to, without Turn on */
+      agent = L.createAgent({ status: full(c.status) });
+      /* it says its first line as it is made, before anyone listens: the line of the state it starts in */
+      line = agent.state;
+      avatar = L.createAvatar({ agent: agent });
+      view = L.createView(avatar, canvas, { surface: surface, ink: colour(c.ink), paper: colour(c.paper) || L.SURFACES[surface].paper });
+      /* after the avatar's own listener, so a still replaces the change the avatar has just set off */
+      agent.on('state', function (id) {
+        post({ type: 'state', state: id });
+        if (still) queueMicrotask(pose);
+      });
+      /* each new line, by the state it speaks for: the host has the words (the agent's own are not shown) */
+      agent.on('caption', function (said) {
+        if (said && typeof said.state === 'string') line = said.state;
+        post({ type: 'line', state: line });
+      });
+      if (typeof agent.failed !== 'function' || typeof agent.hop !== 'function') {
+        report('setup', 'liquid-avatar.js is older than this page: its agent has no failed() or hop(), so apply leaves them out');
+      }
+      paint();
+      running = c.run !== false;
+      still = c.still === true;
+      if (still) pose(); else frame(0);
+      sync();
+      var gpu = null;
+      try { gpu = L.gpu(); } catch (e) { report('webgl', e && e.message, e && e.stack); }
+      post({ type: 'ready', webgl2: !!gpu, dpr: window.devicePixelRatio || 1, state: agent.state, line: line });
+      return agent.state;
+    },
+    /* the status, made full first. With the power off it goes alone, before any one-shot: the power going off
+       shows Turn off at once, and a finish, a failure or a hop sent with it is dropped (none starts only to be
+       cut in the same call). Otherwise the one-shots, then the status that follows them, so they land in the
+       same frame; a hop that comes while still is dropped (under reduced motion a reaction only changes the
+       words) */
+    apply: function (done, status, failed, hop) {
+      var s = full(status);
+      if (s.power === 'off') { agent.update(s); return agent.state; }
+      var n = count(done, 16);
+      for (var i = 0; i < n; i++) agent.done();
+      if (count(failed, 16) > 0 && typeof agent.failed === 'function') agent.failed();
+      if (!still && typeof hop === 'string' && KIND.test(hop) && typeof agent.hop === 'function') agent.hop(hop);
+      agent.update(s);
+      return agent.state;
+    },
+    run: function (on) {
+      running = on === true;
+      sync();
+      return running;
+    },
+    still: function (on) {
+      if (still === (on === true)) return still;
+      still = on === true;
+      sync();
+      if (still) pose();
+      return still;
+    },
+    look: function (ink, paper) {
+      view.opts.ink = colour(ink);
+      view.opts.paper = colour(paper) || L.SURFACES[surface].paper;
+      paint();
+      if (!raf) frame(0);
+      return true;
+    },
+    lean: function (x, y) {
+      if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y)) {
+        canvas.dispatchEvent(new PointerEvent('pointerleave'));
+        return false;
+      }
+      var r = canvas.getBoundingClientRect(), k = function (v) { return Math.max(-1, Math.min(1, v)); };
+      canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + r.width / 2 * (1 + k(x)), clientY: r.top + r.height / 2 * (1 + k(y)) }));
+      return true;
+    }
+  };
+
+  window.InHereBridge = Object.freeze({
+    call: function (name, args) {
+      if (!Object.prototype.hasOwnProperty.call(commands, name)) throw new Error('no command ' + String(name));
+      if (name !== 'boot' && !agent) throw new Error('not booted');
+      return commands[name].apply(null, Array.isArray(args) ? args : []);
+    }
+  });
+})();
+</script>
+</body>
+</html>

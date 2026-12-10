@@ -9,9 +9,12 @@
 </style></head>
 <body>
 <h1>Liquid avatar · equivalence check</h1>
-<p>At rest, the liquid avatar must look exactly like the engine's own drawing (states.html), which for the nine approved
-states is the approved drawing. This page draws every state at six moments twice: with the engine's own drawing, and
-with the liquid ink shader fed the same marks. Then it compares them pixel by pixel at 360 px. Edges differ by
+<p>At rest, the liquid avatar must look exactly like the engine's own drawing (states.html). For the nine approved
+states that is the approved drawing; for Recording, the five orb states and the seven states added from motions/
+(Pending, Night, Adrift, Found, Stumble, Hop and Scheduling), it is the motion as the Avatar States tool draws it.
+This page draws every state the runtime lists at six moments twice (Pending with three pips, its default): with the
+engine's own drawing, and with the liquid ink shader fed the same marks. Then it compares them pixel by pixel at
+360 px. Edges differ by
 antialiasing only; a state fails if the difference passes 3% of its ink or more than 60 pixels are off by more than
 half. Below the table: Working (twice), Idle and Recording, engine left, liquid right.</p>
 <div id="verdict">Running…</div>

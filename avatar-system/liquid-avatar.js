@@ -2,8 +2,9 @@
    =====================
    One character for every surface: the device's round front display and each place the app shows the
    assistant (the sidebar entry, the floating companion over the chat, the status chip under it, a larger
-   presence for voice). It shows the InHere avatar's fifteen states (the nine approved ones, Recording as its
-   ring of ticks, and the five orb states), at rest frame for frame as the engine in states.html draws them.
+   presence for voice). It shows the InHere avatar's twenty-two states (the nine approved ones, Recording as its
+   ring of ticks, the five orb states, and the seven added for the app's statuses: Pending, Night, Adrift, Found,
+   Stumble, Hop and Scheduling), at rest frame for frame as the engine in states.html draws them.
    But every mark is a drop of ink that can pool, neck, stretch and bud, and every change of state is carried
    by springs, so a new system status can arrive at any moment and the ink simply flows on from where it is,
    at the speed it was going, with no jump in position or speed.
@@ -1681,7 +1682,7 @@ void main() {
 
   /* ---------- The system's states: one for each status ----------
      Every state the avatar shows stands for exactly one status of the system, and every status has exactly one
-     state, so whoever sees the avatar can tell what the system is doing. Fifteen states:
+     state, so whoever sees the avatar can tell what the system is doing. Twenty-two states:
 
        state           status                              how the agent hears of it (see createAgent)
        on              starting up                         power turns on, until it has started
@@ -1697,14 +1698,23 @@ void main() {
        orb-working     several tasks at once               two or more tasks
        orb-searching   searching the web                   one task, kind 'search'
        orb-listening   transcribing a recording            one task, kind 'transcribe'
-       orb-solving     arranging your calendar             one task, kind 'schedule'
+       orb-solving     a long-horizon task                 one task, kind 'long'
        orb-weaving     updating its memory                 one task, kind 'remember'
+       pending         things waiting on you               pending: n (above 0)
+       night           dozing at night                     night: true
+       adrift          can't reach the box                 reach: 'lost'
+       found           back online (once)                  reach back after 'lost'
+       stumble         a task failed (once)                agent.failed()
+       hop             a little jump (once)                agent.hop(kind)
+       scheduling      adding a trigger                    one task, kind 'schedule'
 
      Composing, Breathing, Shaping and Connecting are not part of the system. Recording is the Motion Kit V3
      concept, a ring of ticks that fills like a clock face as the recording runs, in place of the microphone
-     (the Avatar States tool draws it so, and sync.mjs copies it from there). The runtime's list of states
-     (InHereAvatar.STATES) is set to these fifteen, in this order, when this file loads, so everything that
-     reads it (the views, the checks, a lab) sees the same system. */
+     (the Avatar States tool draws it so, and sync.mjs copies it from there). The last seven are motions in
+     motions/ (pending-, night-, adrift-, stumble-, hop- and schedule-states.js) imported into the tool; Found,
+     Stumble and Hop play once and hand over to Idle. The runtime's list of states (InHereAvatar.STATES) is set
+     to these twenty-two, in this order, when this file loads, so everything that reads it (the views, the
+     checks, a lab) sees the same system. */
   const STATUS = [
     { id: 'on', zh: '开机', en: 'Starting up', when: 'power turns on, until it has started' },
     { id: 'idle', zh: '待命', en: 'Ready', when: 'none of the others' },
@@ -1719,8 +1729,15 @@ void main() {
     { id: 'orb-working', zh: '同时做几件事', en: 'Several tasks at once', when: 'two or more tasks' },
     { id: 'orb-searching', zh: '上网搜索', en: 'Searching the web', when: "one task, kind 'search'" },
     { id: 'orb-listening', zh: '转写录音', en: 'Transcribing a recording', when: "one task, kind 'transcribe'" },
-    { id: 'orb-solving', zh: '安排日程', en: 'Arranging your calendar', when: "one task, kind 'schedule'" },
-    { id: 'orb-weaving', zh: '更新记忆', en: 'Updating its memory', when: "one task, kind 'remember'" }
+    { id: 'orb-solving', zh: '长任务', en: 'A long-horizon task', when: "one task, kind 'long'" },
+    { id: 'orb-weaving', zh: '更新记忆', en: 'Updating its memory', when: "one task, kind 'remember'" },
+    { id: 'pending', zh: '有事等你', en: 'Things waiting on you', when: 'pending: n' },
+    { id: 'night', zh: '夜里打盹', en: 'Dozing at night', when: 'night: true' },
+    { id: 'adrift', zh: '连不上盒子', en: 'Can’t reach the box', when: "reach: 'lost'" },
+    { id: 'found', zh: '又连上了', en: 'Back online', when: "reach back after 'lost'" },
+    { id: 'stumble', zh: '任务失败', en: 'A task failed', when: 'agent.failed()' },
+    { id: 'hop', zh: '跳一下', en: 'A little jump', when: 'agent.hop(kind)' },
+    { id: 'scheduling', zh: '添加触发器', en: 'Adding a trigger', when: "one task, kind 'schedule'" }
   ];
   (function systemStates() {
     /* states.html draws Recording as the ring of ticks; a states-runtime.js copied before that still has the microphone */
@@ -1748,37 +1765,71 @@ void main() {
        attention      null or { label }: something needs your OK
        tasks          what it is doing for you: [{ kind, label }], kind one of TASKS ('task: x' is short for 'tasks: [x]')
        offline        the internet is cut off to keep data private (this changes the light, not the state)
+       pending        how many things wait on you: a whole number, 0 for none (Pending shows 1-5 pips; its line says n)
+       night          true at night: Idle dozes (Night)
+       reach          'lost' while the app cannot reach the box (Adrift), else null; back from 'lost', Found plays
      agent.done(label) says a task has just finished: Complete shows for a moment, and the task is taken off
      the list (the one with that label, or else the oldest). The moment is completeHold seconds at least, and in
      the avatar the agent drives, until Complete's tick has landed and swelled (SEEN), so it is never pulled
      away half drawn; the caption waits with it.
+     agent.failed(label) says a task has failed: Stumble plays, and the task is taken off as done() takes it.
+     agent.hop(kind) plays Hop, for a reaction: kind is any string (the app's: acknowledged, reminder, summary,
+     reconnected, replied); the line says 'Got it!', 'Ding!' or 'Back online!' for the first, the second and the
+     fourth, and keeps the line that was showing for any other. Found (reach back from 'lost', with the power on),
+     Stumble and Hop are one-shots: each plays to its end in the avatar the agent drives (SEEN, as Complete's tick
+     is seen through), and then the agent goes to whatever the status gives. One asked for again while it shows is
+     taken into the one showing, so each plays once, and one the agent has left for anything but a cut does not come
+     back. The power going off clears them, and failed() and hop() are ignored while it is off. A new loss (reach
+     'lost') cancels a Found: the agent goes back to Adrift without waiting for its picture (should the box be
+     reached again before it has left, Found plays on).
      One state wins, highest first:
        shutting down > starting up > recording > hearing you, preparing a reply, answering aloud > needs your OK
-       > just finished > several tasks at once > one task, by its kind > ready
+       > just finished > a task failed > back online > a little jump > can't reach the box > several tasks at once
+       > one task, by its kind > things waiting on you > dozing at night > ready
      Recording outranks the conversation, so anyone near the device can always see that it is recording.
-     The urgent statuses (the power, a recording, the conversation, an approval, a finish) change the avatar at
-     once (it reacts the instant you speak or interrupt), and so does a task that takes over from one of them
-     other than a finish. Every other change is held a moment, going back to Idle and leaving Complete included:
+     The urgent statuses (the power, a recording, the conversation, an approval, a finish, a failure, Found and
+     Hop) change the avatar at once (it reacts the instant you speak or interrupt), and so does a task that takes
+     over from one of them other than a one-shot. A one-shot showing (Complete, Stumble, Found, Hop) is left only
+     once its picture has shown: only the power, a recording, the conversation and an approval cut it short. A
+     one-shot asked for meanwhile waits for it. A finish always plays after it: its completeHold starts only once
+     the one-shot has played, so Complete shows in full. The others play after it if their picture's length, from
+     when they were asked for, has not passed. Every other change is held a
+     moment, going back to rest (Idle, or Pending, Night or Adrift in its place) and leaving a one-shot included:
      the new status must stand for debounce seconds, and the state it replaces shows for at least minDwell
      seconds, so the ink is never asked to twitch. */
-  const TASKS = { act: 'working', search: 'orb-searching', transcribe: 'orb-listening', schedule: 'orb-solving', remember: 'orb-weaving' };
+  const TASKS = { act: 'working', search: 'orb-searching', transcribe: 'orb-listening', schedule: 'scheduling', remember: 'orb-weaving', long: 'orb-solving' };
   const SEVERAL = 'orb-working';
-  const ONE_TASK = { working: 1, 'orb-searching': 1, 'orb-listening': 1, 'orb-solving': 1, 'orb-weaving': 1 };
+  const ONE_TASK = { working: 1, 'orb-searching': 1, 'orb-listening': 1, 'orb-solving': 1, 'orb-weaving': 1, scheduling: 1 };
   const CONVERSATION = { listening: 1, thinking: 1, speaking: 1 };
+  /* The lines for the chip, with the app's words (they pass its copy check). {n} is the number of tasks, {p} the
+     number of things waiting. labelled: where a line with a label leads with other words than the line alone;
+     one: a line for exactly one; hop: Hop's line by the reaction's kind. */
   const CAPTIONS = {
-    zh: { on: '你好，我来啦', idle: '在这儿呢，有事叫我～', listening: '我在听…', recording: '正在录音', speaking: '正在回答…', thinking: '让我想想…',
-      working: '正在执行', complete: '完成了', attention: '需要你确认', off: '再见～', 'orb-searching': '正在搜索', 'orb-listening': '正在转写',
-      'orb-solving': '正在安排日程', 'orb-weaving': '正在记住', 'orb-working': '同时在做 {n} 件事', sep: '：', and: ' · ',
-      offline: '离线中 · 数据只留在设备里' },
-    en: { on: 'Hello, I am here', idle: 'Right here. Call me anytime.', listening: 'Listening…', recording: 'Recording', speaking: 'Answering…', thinking: 'Thinking…',
-      working: 'Working', complete: 'Done', attention: 'Needs your OK', off: 'Goodbye', 'orb-searching': 'Searching', 'orb-listening': 'Transcribing',
-      'orb-solving': 'Scheduling', 'orb-weaving': 'Remembering', 'orb-working': '{n} things at once', sep: ': ', and: ' · ',
-      offline: 'Offline · your data stays on the device' }
+    zh: { on: '你好，我来了', idle: '我在这儿，有事叫我', listening: '竖起耳朵听着', recording: '正在录音', speaking: '正在回答…', thinking: '让我想想…',
+      working: '正在埋头干活…', complete: '做完一个！', attention: '等你点个头', off: '再见', 'orb-searching': '正在搜索', 'orb-listening': '正在转写…',
+      'orb-solving': '正在一步步做', 'orb-weaving': '正在记下来', 'orb-working': '正盯着 {n} 个任务', pending: '有 {p} 件事等你', night: '睡着了…',
+      adrift: '无法连接盒子', found: '又连上了！', stumble: '有个任务失败了', scheduling: '正在添加触发器', sep: '：', and: ' · ',
+      offline: '仅本地 · 不会发给云端模型',
+      labelled: { working: '正在做', complete: '做完了', 'orb-listening': '正在转写' },
+      hop: { acknowledged: '收到！', reminder: '叮！', reconnected: '又连上了！' } },
+    en: { on: 'Hello, I’m here', idle: 'Right here if you need me', listening: 'All ears', recording: 'Recording', speaking: 'Answering…', thinking: 'Thinking…',
+      working: 'On it…', complete: 'One done!', attention: 'Waiting for your nod', off: 'Goodbye', 'orb-searching': 'Searching', 'orb-listening': 'Transcribing…',
+      'orb-solving': 'Working step by step', 'orb-weaving': 'Remembering', 'orb-working': 'Keeping an eye on {n} tasks', pending: '{p} things waiting on you',
+      night: 'Dozing…', adrift: 'Can’t reach the box', found: 'Back online!', stumble: 'A task failed', scheduling: 'Adding a trigger', sep: ': ', and: ' · ',
+      offline: 'Only Local · nothing is sent to cloud models',
+      labelled: { working: 'Working on', complete: 'Done', 'orb-listening': 'Transcribing' },
+      one: { 'orb-working': 'Keeping an eye on {n} task', pending: '{p} thing waiting on you' },
+      hop: { acknowledged: 'Got it!', reminder: 'Ding!', reconnected: 'Back online!' } }
   };
+  /* The one-shots the status asks for, highest first, with Complete above them (finished): each plays once and
+     hands over to Idle in the avatar, and the agent holds it for its length, as long as the avatar plays it */
+  const ONCE = ['stumble', 'found', 'hop'];
   /* How far into its own picture a state plays before a calm change takes it away, in the avatar this agent drives.
      Complete has said its piece once its tick has landed (3.1 s) and swelled (to 4.06 s); its dots flow back from
-     4.5 s. (Turn on is not here: it always plays to its end, and the avatar holds it itself.) */
+     4.5 s. Stumble, Found and Hop, to their end. (Turn on is not here: it always plays to its end, and the avatar
+     holds it itself.) */
   const SEEN = { complete: 4.1 };
+  ONCE.forEach(id => { SEEN[id] = AV.byId(id).len; });
   /* A calm change waits for that in the avatar's own time (avatar.time(), which runs with its speed). An avatar whose
      own time stands still (paused, or at speed 0; or not ticked, while the app ticks the agent itself) is waited for
      only as long as one at full speed would still need from the picture it stopped on. One that keeps moving on is
@@ -1788,12 +1839,17 @@ void main() {
      avatar taking over driving does not, nor a change that replaces the one waiting. Slower than a tenth of full
      speed, its time counts as a tenth of the agent's, so the wait always ends. */
   const seenMost = see => AV.byId('on').len + 2 + see + 1;
-  const URGENT = { off: 1, on: 1, recording: 1, listening: 1, thinking: 1, speaking: 1, attention: 1, complete: 1 };
+  const URGENT = { off: 1, on: 1, recording: 1, listening: 1, thinking: 1, speaking: 1, attention: 1, complete: 1, stumble: 1, found: 1, hop: 1 };
+  /* the urgent statuses that cut a one-shot short; a one-shot asked for while another shows waits for it */
+  const CUTS = { off: 1, on: 1, recording: 1, listening: 1, thinking: 1, speaking: 1, attention: 1 };
+  /* the states the agent rests in: going back to one when the conversation, a recording or an approval ends is held,
+     as going back to Idle is (after Turn on, one of the others comes at once, as a task does) */
+  const REST = { idle: 1, pending: 1, night: 1, adrift: 1 };
   const pad2 = n => String(n).padStart(2, '0');
   const clockText = s => { s = Math.max(0, Math.floor(s + 1e-6)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + pad2(m) : pad2(m)) + ':' + pad2(x); };
   function createAgent(o) {
     o = o || {};
-    const st = { power: 'on', recording: false, conversation: null, attention: null, tasks: [], offline: false };
+    const st = { power: 'on', recording: false, conversation: null, attention: null, tasks: [], offline: false, pending: 0, night: false, reach: null };
     const ag = { status: st, state: 'idle', caption: '', lang: o.lang || 'zh', minDwell: o.minDwell != null ? o.minDwell : 0.8, debounce: o.debounce != null ? o.debounce : 0.25, completeHold: o.completeHold != null ? o.completeHold : 3.2 };
     const fns = {}, riders = [];
     /* a listener that throws is reported once, and the others (the avatars' own included) carry on, as the avatar's do */
@@ -1806,10 +1862,17 @@ void main() {
     ag.attach = av => { riders.push(av); return () => { const i = riders.indexOf(av); if (i >= 0) riders.splice(i, 1); }; };
     ag.drivenBy = av => riders[0] === av;
     let t = 0, since = -1e9, pending = null, boot = null, finished = null, recFrom = 0;
+    /* the one-shots asked for and still in time ({ until }, each as long as its picture), the kind of the last hop()
+       (for its line), and the Found showing that a new loss has cancelled (its time, kept should the box be reached
+       again before the agent leaves it): the agent leaves it without waiting for its picture */
+    const shot = { stumble: null, found: null, hop: null };
+    let hopKind = '', unheld = null;
     /* the avatar the agent drives, as it was last seen: its own time then, how much that moved on in the last tick, how
        long it has stood still, and how much a calm change has waited so far in this stay in the state */
     let rider = null, riderAt = NaN, moved = 0, still = 0, waited = 0;
     const kindOf = k => typeof k === 'string' ? k : k && k.kind;
+    /* how many things wait on you: a whole number from the status, 0 for none or for anything that is not a number */
+    const waiting = () => { const n = typeof st.pending === 'number' ? Math.floor(st.pending) : 0; return n > 0 && n < Infinity ? n : 0; };
     /* how the avatar this agent drives moves on, read each tick (the avatar moves its own clocks first, then the
        agent's). One that has just begun to drive is taken to be moving until it shows otherwise; what was waited
        for the last one still counts. */
@@ -1824,9 +1887,9 @@ void main() {
        the state's SEEN time in the loop it is in. A calm change that has come due waits for it (an urgent one does
        not), and counts the wait in the avatar's own time: slowed down, it waits longer; sped up again, only for what
        is left. An avatar that has stopped is waited for only as long as one at full speed would still need from
-       where it stopped, and none for longer than seenMost in all. */
+       where it stopped, and none for longer than seenMost in all. A Found a new loss has cancelled is not waited for. */
     const seeing = dt => {
-      const see = SEEN[ag.state], av = riders[0], i = see && av && av.info ? av.info() : null;
+      const see = !unheld && SEEN[ag.state], av = riders[0], i = see && av && av.info ? av.info() : null;
       if (!i) return false;
       /* how much more of its own time it needs to show it, from the picture it shows now: to its clock's SEEN time
          (during a change into the state, from the clock the change reports, below 0 until it starts); behind Turn on,
@@ -1846,8 +1909,12 @@ void main() {
       if (CONVERSATION[st.conversation]) return st.conversation;
       if (st.attention) return 'attention';
       if (finished) return 'complete';
+      for (const id of ONCE) if (shot[id]) return id;       // a task failed > back online > a little jump
+      if (st.reach === 'lost') return 'adrift';
       if (st.tasks.length > 1) return SEVERAL;
       if (st.tasks.length) return TASKS[kindOf(st.tasks[0])] || 'working';
+      if (waiting()) return 'pending';
+      if (st.night) return 'night';
       return 'idle';
     }
     function labelOf(id, C) {
@@ -1866,8 +1933,15 @@ void main() {
     function setLine() {
       const id = ag.state, C = CAPTIONS[ag.lang] || CAPTIONS.zh;
       if (resolve() !== id) return;
-      const lab = labelOf(id, C);
-      let text = String(C[id] || '').replace('{n}', st.tasks.length);
+      /* Hop says the reaction (Got it!, Ding!, Back online!); for any other kind the line that was showing stays */
+      if (id === 'hop') {
+        const said = C.hop && Object.prototype.hasOwnProperty.call(C.hop, hopKind) ? C.hop[hopKind] : null;
+        if (typeof said === 'string') line = { text: said, state: id, label: '', offline: !!st.offline };
+        return;
+      }
+      const lab = labelOf(id, C), n = st.tasks.length, p = waiting();
+      const one = (id === 'pending' ? p : n) === 1 && C.one && C.one[id];
+      let text = String(lab && C.labelled && C.labelled[id] || one || C[id] || '').replace('{n}', n).replace('{p}', p);
       if (id === 'recording') text += lab ? C.sep + lab + ' · ' + clockText(t - recFrom) : ' ' + clockText(t - recFrom);
       else if (lab) text += C.sep + lab;
       if (st.offline && id === 'idle') text = C.offline;
@@ -1887,11 +1961,15 @@ void main() {
     }
     /* the new state's line is set before the 'state' listeners hear of it: one that answers with a status the rules
        hold back (it waits for its debounce) leaves the chip on the state the agent is in, not the one before */
-    function go(id) { ag.state = id; since = t; pending = null; waited = 0; setLine(); emit('state', id); say(); }
+    /* a one-shot the agent leaves for anything but a cut has played (with no avatar to wait for, a finish takes over
+       from it after minDwell): it does not come back */
+    function go(id) { if (ONCE.includes(ag.state) && !CUTS[id]) shot[ag.state] = null; ag.state = id; since = t; pending = null; waited = 0; unheld = null; setLine(); emit('state', id); say(); }
     function want() {
       const id = resolve();
       if (id === ag.state) { pending = null; say(); return; }
-      if (URGENT[id] || URGENT[ag.state] && id !== 'idle' && ag.state !== 'complete') { go(id); return; }
+      /* a one-shot showing (Complete, Stumble, Found, Hop) is cut short only by the power, a recording, the
+         conversation or an approval; anything else waits until it has shown (see seeing) */
+      if (SEEN[ag.state] ? CUTS[id] : URGENT[id] || URGENT[ag.state] && id !== 'idle' && (ag.state === 'on' || !REST[id])) { go(id); return; }
       /* anything else must stand for debounce seconds, after the state it replaces has shown for minDwell; a
          status that changes again in the meantime starts the wait again */
       if (!pending || pending.id !== id) pending = { id, at: Math.max(since + ag.minDwell, t + ag.debounce) };
@@ -1900,9 +1978,13 @@ void main() {
       dt = +dt; if (!(dt > 0 && dt < Infinity)) dt = 0;    // (as the avatar's)
       t += dt;
       look(dt);
+      /* a finish asked while a one-shot shows waits for it, however long it is: its hold runs only once the one-shot
+         has played, so Complete then shows in full and never runs out behind Stumble, Found or Hop (a hold of 0 too) */
+      if (finished && ONCE.includes(ag.state)) finished.until += dt;
       let ended = false;
       if (boot && t >= boot.until) { boot = null; ended = true; }
-      if (finished && t >= finished.until) { finished = null; ended = true; }
+      if (finished && !ONCE.includes(ag.state) && t >= finished.until) { finished = null; ended = true; }
+      for (const id of ONCE) if (shot[id] && t >= shot[id].until) { shot[id] = null; ended = true; }
       if (ended) want();
       /* nothing waiting (or a new finish) clears the wait; a change that replaces the one waiting keeps what was waited,
          so the limit holds for the whole stay. Through its debounce the agent waits for no tick, so only the floor goes
@@ -1911,17 +1993,22 @@ void main() {
       if (!pending) waited = 0;
       else if (t < pending.at) { if (waited > 0 && moved < dt / 10 * (1 - 1e-6)) waited += dt / 10; }
       else if (!seeing(dt)) { const id = pending.id; pending = null; if (id === resolve() && id !== ag.state) go(id); }
+      if (ag.state === 'pending') pips();
       say();   // the recording's time ticks on, and a line held behind Turn on follows it when it hands over
     };
     ag.update = patch => {
       patch = patch || {};
-      const was = st.power, rec = !!st.recording;
+      const was = st.power, rec = !!st.recording, lost = st.reach === 'lost';
       for (const k in patch) if (k !== 'task') st[k] = patch[k];
       if ('task' in patch) st.tasks = patch.task ? [patch.task] : [];
       st.tasks = Array.isArray(st.tasks) ? st.tasks.filter(Boolean) : st.tasks ? [st.tasks] : [];
       if (st.recording && (!rec || patch.recording && patch.recording.elapsed != null)) recFrom = t - (+(st.recording.elapsed) || 0);
       if (patch.power === 'on' && was === 'off') boot = { until: t + AV.byId('on').len };
-      if (patch.power === 'off') { boot = null; finished = null; }
+      /* the box reached again while on: Found plays (one showing plays on, held again); lost again: a Found in time
+         is dropped, and one showing is cancelled, so the agent goes back to Adrift without waiting for its picture */
+      if (lost && st.reach !== 'lost' && was !== 'off' && st.power !== 'off') { if (unheld) { shot.found = unheld.until > t ? unheld : null; unheld = null; } else once('found'); }
+      if (!lost && st.reach === 'lost') { if (ag.state === 'found') unheld = shot.found || { until: t }; shot.found = null; }
+      if (patch.power === 'off') { boot = null; finished = null; ONCE.forEach(id => { shot[id] = null; }); }
       if ('offline' in patch) emit('offline', !!st.offline);
       want();
       return ag;
@@ -1934,6 +2021,38 @@ void main() {
       want();
       return ag;
     };
+    /* a task failed: Stumble plays, and the task is taken off as done() takes it. Ignored while the power is off. */
+    ag.failed = label => {
+      if (st.power === 'off') return ag;
+      const i = st.tasks.findIndex(k => k && k.label && k.label === label);
+      st.tasks = st.tasks.filter((k, j) => j !== (i >= 0 ? i : 0));
+      once('stumble');
+      want();
+      return ag;
+    };
+    /* a reaction: Hop plays, and its kind (any string) picks the line. Ignored while the power is off. */
+    ag.hop = kind => {
+      if (st.power === 'off') return ag;
+      hopKind = typeof kind === 'string' ? kind : '';
+      once('hop');
+      want();
+      return ag;
+    };
+    /* a one-shot asked for plays from now, for as long as its picture; asked for again while it shows, it is taken
+       into the one showing, so the avatar plays it once (and the agent is never left on it after the picture) */
+    function once(id) { if (ag.state !== id) shot[id] = { until: t + AV.byId(id).len }; }
+    /* Pending's pips show how many wait, 1 to 5 (its line says the real number). The count is a parameter of the
+       state, shared by every avatar in the page, so it is set only where no picture of Pending jumps for it, read
+       each tick from the avatar the agent drives (after its frame): as Pending begins, while the change into it has
+       not reached its picture, and while it shows Pending on the dot, between its loops. A count that changes while
+       the pips show waits for the dot. With no avatar, or one that shows no Pending and is not changing, at once. */
+    function pips() {
+      const P = AV.byId('pending'), n = clamp(waiting(), 1, 5);
+      if (!P || !P.params || P.params.count === n) return;
+      const av = riders[0], i = av && av.info ? av.info() : null, c = i ? +(i.transition ? i.clock : i.t) : NaN;
+      const free = !i || i.blank || (i.state === 'pending' ? !(c >= 0) || onDot(P, c) : !i.transition);
+      if (free) AV.tune(P, { params: { count: n } });
+    }
     /* something proactive to say, for the app to show in a bubble from the avatar */
     ag.say = (text, extra) => { emit('bubble', Object.assign({ text, state: ag.state }, extra || {})); return ag; };
     ag.resolve = resolve;
@@ -1941,9 +2060,12 @@ void main() {
     if (o.status) ag.update(o.status);
     ag.state = o.start || resolve();
     if (ag.state === 'on' && !boot) boot = { until: t + AV.byId('on').len };
+    if (ag.state === 'pending') pips();
     say();
     return ag;
   }
+  /* a state's picture at clock c is the dot: every main mark at the centre (as a motion's opening and closing beat) */
+  const onDot = (st, c) => { const m = marksAt(st, st.len > 0 ? wrap(c, st.len) : c).main; return m.length > 0 && m.every(k => Math.abs(k.d[X]) < 1e-6 && Math.abs(k.d[Y]) < 1e-6); };
 
   root.InHereLiquid = {
     createAvatar, createView, createAgent, marksAt, pack, packInto, inkRenderer, gpu, drawDropsPath, circleDrop, superCorner,

@@ -122,7 +122,7 @@
   .btns button.wide { flex: 1; }
   .hint { font-size: 11.5px; color: #93928c; margin-top: 7px; line-height: 1.4; }
 
-  /* the status map: fifteen states, one system status each */
+  /* the status map: twenty-two states, one system status each */
   .map { margin: 18px 28px 0; background: var(--card); border-radius: 18px; padding: 18px 22px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
   .map h2 { margin: 0 0 4px; font-size: 15px; }
   .map .sub { color: var(--soft); font-size: 12.5px; margin-bottom: 14px; }
@@ -162,7 +162,7 @@
     <div class="seg" id="preset"><button data-v="approved" class="on">标准</button><button data-v="liquid">更液态</button><button data-v="crisp">无液态</button></div>
     <div class="seg" id="speed"><button data-v="1" class="on">1×</button><button data-v="0.5">0.5×</button><button data-v="0.25">0.25×</button></div>
     <div class="seg" id="body"><button data-v="screen" class="on">圆屏</button><button data-v="drop">水滴</button></div>
-    <button class="tog" id="offline">离线</button>
+    <button class="tog" id="offline" title="隐私灯（offline）：数据只留在本地，不发给云端模型。只换光，不换状态；待命时状态条会说。">仅本地</button>
     <button class="tog" id="invert">反色屏</button>
   </div>
 </header>
@@ -207,7 +207,7 @@
             <h4>它刚刚做了什么</h4>
             <div class="log" id="log"></div>
             <h4>你允许它做的事</h4>
-            <div class="perm"><div><span>读取日历</span><span>已允许</span></div><div><span>整理笔记与文档</span><span>已允许</span></div><div><span>代你下单 / 叫车</span><span style="color:#b07a1e">每次询问</span></div><div><span>联网</span><span id="perm-net">已允许</span></div></div>
+            <div class="perm"><div><span>读取日历</span><span>已允许</span></div><div><span>整理笔记与文档</span><span>已允许</span></div><div><span>代你下单 / 叫车</span><span style="color:#b07a1e">每次询问</span></div><div><span>用云端模型</span><span id="perm-net">已允许</span></div></div>
           </div>
         </div>
       </div>
@@ -219,7 +219,7 @@
     <div class="group">
       <h3>演示</h3>
       <div class="btns"><button class="wide" id="play">▶ 播放一天</button><button id="chaos">随机打断</button></div>
-      <div class="hint">一天里走过全部 15 种系统状态：开机 → 待命 → 上网搜索 → 同时做几件事 → 刚完成 → 安排日程 → 请你确认 → 录音中 → 转写录音 → 更新记忆 → 执行任务 → 在听你说 → 准备回答 → 回答你 → 关机。</div>
+      <div class="hint">一天里走过全部 22 种系统状态：开机 → 待命 → 上网搜索 → 同时做几件事 → 刚完成 → 添加触发器 → 请你确认 → 有事等你 → 跳一下 → 录音中 → 转写录音 → 更新记忆 → 执行任务 → 任务失败 → 长任务 → 连不上盒子 → 又连上了 → 在听你说 → 准备回答 → 回答你 → 夜里打盹 → 关机。随机打断也会走到新加的七种。</div>
     </div>
     <div class="group">
       <h3>对话（立刻响应）</h3>
@@ -235,21 +235,31 @@
     <div class="group">
       <h3>任务（可多选）</h3>
       <div class="btns" id="g-tasks">
-        <button data-kind="act" data-label="预订会议室">执行</button><button data-kind="search" data-label="竞品首页">搜索</button><button data-kind="transcribe" data-label="评审录音">转写</button><button data-kind="schedule" data-label="下周评审">排日程</button><button data-kind="remember" data-label="你的偏好">记忆</button>
+        <button data-kind="act" data-label="预订会议室">执行</button><button data-kind="search" data-label="竞品首页">搜索</button><button data-kind="transcribe" data-label="评审录音">转写</button><button data-kind="schedule" data-label="每周周报提醒">添加触发器</button><button data-kind="remember" data-label="你的偏好">记忆</button><button data-kind="long" data-label="整理全年笔记">长任务</button>
       </div>
-      <div class="btns" style="margin-top:8px"><button id="done" class="wide">✓ 完成一件</button><button id="attn">需要你确认</button></div>
-      <div class="hint">一件任务按它的种类显示；两件以上就是“同时做几件事”。</div>
+      <div class="btns" style="margin-top:8px"><button id="done" class="wide">✓ 完成一件</button><button id="fail" class="wide">✕ 失败一件</button><button id="attn">需要你确认</button></div>
+      <div class="hint">一件任务按它的种类显示；两件以上就是“同时做几件事”。完成一件是“刚完成”，失败一件是“任务失败”，都会拿掉那一件（没写是哪件就拿最早的）。</div>
+    </div>
+    <div class="group">
+      <h3>有事等你</h3>
+      <div class="btns" id="g-pending"><button data-n="0">没有</button><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button><button data-n="8">8</button></div>
+      <div class="hint">几件事等你，就排出几颗点，最多 5 颗；状态条写真实的件数。件数变了，点数等回到圆点（两轮之间）再换，墨滴不会跳。</div>
+    </div>
+    <div class="group">
+      <h3>反应（跳一下）</h3>
+      <div class="btns" id="g-hop"><button data-v="acknowledged">收到！</button><button data-v="reminder">叮！</button><button data-v="summary">总结</button><button data-v="reconnected">又连上了！</button></div>
+      <div class="hint">跳一下播完才走。收到、叮、又连上了会换状态条上的那句；别的种类留着原来那句。</div>
     </div>
     <div class="group">
       <h3>设备</h3>
-      <div class="btns"><button id="power">关机</button><button id="say">主动说一句</button></div>
-      <div class="hint">优先级：关机 › 开机 › 录音 › 对话（听、想、答）› 请你确认 › 刚完成 › 同时做几件事 › 一件任务 › 待命。任务状态至少停 0.8 秒，变化要稳住 0.25 秒才换，频繁抖动不会让墨滴抽搐。</div>
+      <div class="btns"><button id="power">关机</button><button id="night">夜里</button><button id="reach">连不上盒子</button><button id="say">主动说一句</button></div>
+      <div class="hint">优先级：关机 › 开机 › 录音 › 对话（听、想、答）› 请你确认 › 刚完成 › 任务失败 › 又连上了 › 跳一下 › 连不上盒子 › 同时做几件事 › 一件任务 › 有事等你 › 夜里打盹 › 待命。刚完成、任务失败、又连上了、跳一下都播完才走，只有电源、录音、对话和请你确认能打断。其他变化要稳住 0.25 秒才换，换下去的状态至少停 0.8 秒，频繁抖动不会让墨滴抽搐。连不上盒子时再连上，会先播一次“又连上了”。</div>
     </div>
   </section>
 </main>
 
 <section class="map">
-  <h2>15 个状态，各对应一种系统状态</h2>
+  <h2>22 个状态，各对应一种系统状态</h2>
   <div class="sub">一个状态只代表一种系统状态，一种系统状态也只用一个状态来表现。点一下，就把系统设成这一种状态；正在显示的那个会高亮。</div>
   <div class="tiles" id="tiles"></div>
 </section>
@@ -277,10 +287,12 @@
   /* each state's name is the status it stands for (InHereLiquid.STATUS) */
   const STATUS = {}; L.STATUS.forEach(s => { STATUS[s.id] = s; });
   const zh = id => STATUS[id] ? STATUS[id].zh : id;
-  const KIND_ZH = { act: '执行', search: '搜索', transcribe: '转写', schedule: '排日程', remember: '记忆' };
+  const KIND_ZH = { act: '执行', search: '搜索', transcribe: '转写', schedule: '添加触发器', remember: '记忆', long: '长任务' };
   const TALK_ZH = { listening: '在听', thinking: '在想', speaking: '在答' };
-  const LABEL = { act: '预订会议室', search: '竞品首页', transcribe: '评审录音', schedule: '下周评审', remember: '你的偏好' };
-  const CLEAN = { power: 'on', recording: false, conversation: null, attention: null, tasks: [] };
+  const LABEL = { act: '预订会议室', search: '竞品首页', transcribe: '评审录音', schedule: '每周周报提醒', remember: '你的偏好', long: '整理全年笔记' };
+  /* the kinds of reaction that make the avatar hop (the app's: acknowledged, reminder, summary, reconnected, replied) */
+  const HOPS = ['acknowledged', 'reminder', 'summary', 'reconnected', 'replied'];
+  const CLEAN = { power: 'on', recording: false, conversation: null, attention: null, tasks: [], pending: 0, night: false, reach: null };
 
   /* ---------- one agent, one avatar, four views ---------- */
   const agent = L.createAgent({ lang: 'zh' });
@@ -312,7 +324,7 @@
   }
   function hideBubble() { bubble.classList.remove('show'); clearTimeout(bubbleT); }
   agent.on('bubble', b => showBubble(b.text, b.acts, b.ms));
-  setTimeout(() => { if (!bubble.classList.contains('show')) showBubble('在这儿呢，有事叫我～'); }, 600);
+  setTimeout(() => { if (!bubble.classList.contains('show')) showBubble(L.CAPTIONS.zh.idle); }, 600);
 
   /* messages and approval cards. Only the newest card is live: asking again retires the one before. */
   const msgs = $('#msgs');
@@ -346,7 +358,7 @@
   const openPanel = () => $('#panel').classList.add('show');
   $('#cv-app').onclick = openPanel; $('#chip').onclick = openPanel; $('#panel-x').onclick = () => $('#panel').classList.remove('show');
 
-  /* ---------- the status map: fifteen tiles, one per status; a tap sets exactly that status ---------- */
+  /* ---------- the status map: twenty-two tiles, one per status; a tap sets exactly that status ---------- */
   const tiles = $('#tiles');
   AV.STATES.forEach(st => {
     const s = STATUS[st.id], b = document.createElement('button');
@@ -362,9 +374,16 @@
     if (id === 'off') return upd(Object.assign({}, CLEAN, { power: 'off' }));
     if (id === 'on') { upd(Object.assign({}, CLEAN, { power: 'off' })); return upd({ power: 'on' }); }
     if (id === 'complete') { upd(CLEAN); return finish('周报'); }
+    if (id === 'stumble') { upd(CLEAN); return failTask('周报'); }
+    if (id === 'hop') { upd(CLEAN); return hop('acknowledged'); }
+    /* Found is the box reached again after it was lost */
+    if (id === 'found') { upd(Object.assign({}, CLEAN, { reach: 'lost' })); return upd({ reach: null }); }
     if (id === 'attention') { upd(CLEAN); return attend(true); }
     const patch = {};
     if (id === 'recording') patch.recording = { label: '会议' };
+    else if (id === 'pending') patch.pending = 3;
+    else if (id === 'night') patch.night = true;
+    else if (id === 'adrift') patch.reach = 'lost';
     else if (TALK_ZH[id]) patch.conversation = id;
     else if (id === 'orb-working') patch.tasks = [{ kind: 'search', label: LABEL.search }, { kind: 'schedule', label: LABEL.schedule }];
     else { const kind = Object.keys(L.TASKS).find(k => L.TASKS[k] === id); if (kind) patch.tasks = [{ kind, label: LABEL[kind] }]; }
@@ -379,8 +398,11 @@
     if (s.recording) p.push('录音');
     if (s.conversation) p.push(TALK_ZH[s.conversation]);
     if (s.attention) p.push('待你确认');
+    if (s.reach === 'lost') p.push('连不上盒子');
     if (s.tasks.length) p.push('任务 ' + s.tasks.map(k => KIND_ZH[k.kind] || k.kind).join('、'));
-    if (s.offline) p.push('离线');
+    if (s.pending > 0) p.push(s.pending + ' 件事等你');
+    if (s.night) p.push('夜里');
+    if (s.offline) p.push('仅本地');
     return p.join(' · ') || '空闲';
   };
   let shown = '';
@@ -399,18 +421,24 @@
     $('#g-talk').querySelectorAll('button').forEach(b => b.classList.toggle('on', !!b.dataset.v && b.dataset.v === s.conversation));
     $('#g-tasks').querySelectorAll('button').forEach(b => b.classList.toggle('on', s.tasks.some(k => k.kind === b.dataset.kind)));
     $('#attn').classList.toggle('on', !!s.attention);
+    $('#g-pending').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.n === (s.pending > 0 ? s.pending : 0)));
+    $('#night').classList.toggle('on', !!s.night);
+    $('#reach').classList.toggle('on', s.reach === 'lost');
     $('#mic').classList.toggle('on', s.conversation === 'listening');
     $('#offline').classList.toggle('on', !!s.offline);
-    $('#perm-net').textContent = s.offline ? '已断开' : '已允许';
+    $('#perm-net').textContent = s.offline ? '仅本地' : '已允许';
     rWhy.textContent = why();
   }
   const upd = patch => { agent.update(patch); sync(); };
   /* a task finished: the one with this label, or the oldest */
   const finish = label => { agent.done(label); sync(); };
+  /* a task failed (Stumble), taken off as a finished one is; and a reaction (Hop), whose kind picks its line */
+  const failTask = label => { agent.failed(label); sync(); };
+  const hop = kind => { agent.hop(kind); sync(); };
   /* something needs your OK: a card in the chat, and Attention until you answer */
-  function attend(on, title, detail, then) {
+  function attend(on, title, detail, then, label) {
     if (!on) { if (liveCard) liveCard.retire(); return upd({ attention: null }); }
-    upd({ attention: { label: '代你叫车' } });
+    upd({ attention: { label: label || '代你叫车' } });
     ask(title || '个人助理想代你叫车', detail || '明早 8:30 · 家 → 公司', ok => { upd({ attention: null }); then && then(ok); });
   }
   sync();
@@ -461,14 +489,19 @@
     upd({ tasks: has ? s.tasks.filter(k => k !== has) : s.tasks.concat([{ kind: b.dataset.kind, label: b.dataset.label }]) });
   });
   $('#done').onclick = () => { takeOver(); finish(agent.status.tasks[0] ? agent.status.tasks[0].label : '小事一件'); };
+  $('#fail').onclick = () => { takeOver(); failTask(agent.status.tasks[0] ? agent.status.tasks[0].label : '小事一件'); };
   $('#attn').onclick = () => { takeOver(); attend(!agent.status.attention); };
+  $('#g-pending').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; takeOver(); upd({ pending: +b.dataset.n }); });
+  $('#g-hop').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; takeOver(); hop(b.dataset.v); });
   $('#power').onclick = () => { takeOver(); upd({ power: agent.status.power === 'off' ? 'on' : 'off' }); };
+  $('#night').onclick = () => { takeOver(); upd({ night: !agent.status.night }); };
+  $('#reach').onclick = () => { takeOver(); upd({ reach: agent.status.reach === 'lost' ? null : 'lost' }); };
   $('#say').onclick = () => {
     takeOver();
     agent.say('你今天睡了不到六个小时，10 点还有品牌评审。要不要把散步挪到晚上？', { acts: [
       { label: '好呀', pri: true, fn: () => {
         takeOver(); msg('好呀', 'me');
-        errand = { kind: 'schedule', label: '散步挪到晚上' }; mode = 'errand';
+        errand = { kind: 'schedule', label: '19:30 的散步提醒' }; mode = 'errand';
         upd({ tasks: agent.status.tasks.concat([errand]) });
         later(3.8, () => { const e = errand; mode = null; errand = null; finish(e.label); msg('散步改到 19:30 了，提前 10 分钟提醒你。'); });
       } },
@@ -491,51 +524,82 @@
   const send = () => { const v = $('#input').value.trim(); if (!v) return; $('#input').value = ''; takeOver(); msg(v, 'me'); reply('收到：「' + v + '」，我来处理。'); };
   $('#send').onclick = send; $('#input').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
 
-  /* ---------- a day: all fifteen statuses, in the order a morning might bring them ----------
-     Each Complete is given the time to be seen through (its tick lands and swells, about 4.1 s into it) before
-     the next status comes, so the day shows it as it is meant to be seen. */
+  /* ---------- a day: all twenty-two statuses, in the order a day might bring them ----------
+     Each one-shot (Complete, Stumble, Found, Hop) is given the time to be seen through before the next urgent
+     status comes: the agent holds it until its picture has played (Complete until its tick lands and swells, about
+     4.1 s into it), and only the power, a recording, the conversation or an approval would cut it short. A calm
+     status that comes meanwhile waits for it. Hop plays until its ring has gathered back into the dot (3.18 s into
+     it): the recording (51 s) comes in the rest on the dot that closes it, its last 0.18 s, and peels straight out of
+     the dot. Were the recording to wait for Hop's very end, Pending would come back for a moment between them. */
   $('#play').onclick = () => {
     takeOver(); mode = 'day'; $('#play').classList.add('on');
-    const S = { search: { kind: 'search', label: '竞品首页视觉' }, meet: { kind: 'schedule', label: '评审后的会' } };
+    const S = { search: { kind: 'search', label: '竞品首页视觉' }, remind: { kind: 'schedule', label: '每周一的周报提醒' },
+      room: { kind: 'act', label: '预订下周的会议室' }, year: { kind: 'long', label: '整理全年的评审记录' } };
     let agreed = null;
-    upd(Object.assign({}, CLEAN, { power: 'off' })); upd({ power: 'on' });                                     // 开机
-    later(9.2, () => showBubble('早上好！10 点有品牌评审。要我先查查竞品首页，再把评审后的会排上吗？', null, 3000)); // 待命
-    later(12.4, () => { msg('好呀', 'me'); upd({ tasks: [S.search] }); });                                        // 上网搜索
-    later(16.4, () => upd({ tasks: [S.search, S.meet] }));                                                       // 同时做几件事
-    later(20.6, () => { finish(S.search.label); msg('竞品首页整理好了，放在“评审资料”里。'); });                     // 刚完成 → 安排日程
-    later(28.6, () => attend(true, '个人助理想把评审后的会定在 11:30', '设计组 5 人 · 3 号会议室', ok => {            // 请你确认
+    upd(Object.assign({}, CLEAN, { power: 'off' })); upd({ power: 'on' });                                        // 开机
+    later(9.2, () => showBubble('早上好！10 点有品牌评审。要我先查查竞品首页，再给周报设个每周提醒吗？', null, 3000));   // 待命
+    later(12.4, () => { msg('好呀', 'me'); upd({ tasks: [S.search] }); });                                           // 上网搜索
+    later(16.4, () => upd({ tasks: [S.search, S.remind] }));                                                        // 同时做几件事
+    later(20.6, () => { finish(S.search.label); msg('竞品首页整理好了，放在“评审资料”里。'); });                        // 刚完成 → 添加触发器
+    later(30.6, () => attend(true, '个人助理想添加一个每周提醒', '每周一 9:00 · 提醒你写周报', ok => {                   // 请你确认
       agreed = ok;
-      if (ok) { finish('评审后的会 · 11:30'); msg('定好了：11:30，3 号会议室。'); }
-      else { upd({ tasks: agent.status.tasks.filter(k => k !== S.meet) }); msg('好的，先不定，等你有空再说。'); }
-    }));
-    later(32.0, () => { if (agreed === null && liveCard) liveCard.choose(true); });
-    later(37.4, () => { hideBubble(); msg('评审开始了，我来录音。'); upd({ tasks: [], recording: { label: '品牌评审' } }); }); // 录音中
-    later(47.4, () => upd({ recording: false, tasks: [{ kind: 'transcribe', label: '品牌评审录音' }] }));              // 转写录音
-    later(52.0, () => { finish('评审纪要'); msg('评审纪要整理好了：3 个决定，5 个待办。'); });                          // 刚完成
-    later(55.4, () => upd({ tasks: [{ kind: 'remember', label: '评审结论' }] }));                                     // 更新记忆
-    later(60.4, () => upd({ tasks: [{ kind: 'act', label: '预订下周的会议室' }] }));                                  // 执行任务
-    later(64.4, () => { finish('会议室订好了'); });
-    later(70.0, () => upd({ conversation: 'listening' }));                                                       // 在听你说
-    later(72.8, () => { msg('帮我把散步改到晚上', 'me'); upd({ conversation: 'thinking' }); });                     // 准备回答
-    later(74.6, () => { upd({ conversation: 'speaking' }); msg('好的，散步改到 19:30，提前 10 分钟提醒你。'); });       // 回答你
-    later(78.4, () => { upd({ conversation: null }); showBubble('今天辛苦了，晚安～', null, 2600); });
-    later(81.2, () => upd({ power: 'off' }));                                                                    // 关机
-    later(89.8, () => upd({ power: 'on' }));
-    later(99.3, () => { mode = null; $('#play').classList.remove('on'); });
+      if (ok) { finish(S.remind.label); msg('提醒加好了：每周一 9:00 提醒你写周报。'); }
+      else { upd({ tasks: agent.status.tasks.filter(k => k !== S.remind) }); msg('好的，先不加。'); }
+    }, '添加每周提醒'));
+    later(34.0, () => { if (agreed === null && liveCard) liveCard.choose(true); });
+    later(36.0, () => { upd({ pending: 2 }); msg('还有 2 件事等你看：一张报销单，一份合同。'); });                     // 刚完成 → 有事等你
+    later(47.0, () => { hop('reminder'); showBubble('叮！品牌评审 10 点开始。', null, 2600); });                        // 跳一下
+    later(51.0, () => { hideBubble(); msg('评审开始了，我来录音。'); upd({ recording: { label: '品牌评审' } }); });     // 录音中
+    later(61.0, () => upd({ recording: false, tasks: [{ kind: 'transcribe', label: '品牌评审录音' }] }));               // 转写录音
+    later(65.6, () => { finish('评审纪要'); msg('评审纪要整理好了：3 个决定，5 个待办。'); });                           // 刚完成
+    later(69.0, () => upd({ tasks: [{ kind: 'remember', label: '评审结论' }] }));                                      // 更新记忆
+    later(74.0, () => upd({ tasks: [S.room] }));                                                                     // 执行任务
+    later(78.0, () => { failTask(S.room.label); msg('下周的会议室都订满了，没订上。'); });                               // 任务失败
+    later(79.6, () => { upd({ tasks: [S.year] }); msg('我先把全年的评审记录整理一遍，要花点时间。'); });                  // 长任务
+    later(87.0, () => upd({ reach: 'lost' }));                                                                       // 连不上盒子
+    later(96.0, () => upd({ reach: null }));                                                                         // 又连上了 → 长任务
+    later(103.0, () => { finish(S.year.label); msg('全年的评审记录整理好了。'); });                                    // 刚完成 → 有事等你
+    later(110.0, () => upd({ conversation: 'listening' }));                                                          // 在听你说
+    later(112.8, () => { msg('帮我把报销单批了', 'me'); upd({ conversation: 'thinking' }); });                          // 准备回答
+    later(115.9, () => { upd({ conversation: 'speaking', pending: 1 }); msg('好的，报销单批好了。'); });                // 回答你
+    later(119.7, () => upd({ conversation: null }));                                                                 // 有事等你（还有 1 件）
+    later(124.3, () => { upd({ pending: 0, night: true }); showBubble('今天辛苦了，晚安。', null, 2600); });             // 夜里打盹
+    later(135.3, () => upd({ power: 'off' }));                                                                       // 关机
+    later(143.9, () => upd({ power: 'on', night: false }));                                                          // 第二天早上：开机
+    later(153.3, () => { mode = null; $('#play').classList.remove('on'); });
   };
 
-  /* ---------- random interruptions ---------- */
+  /* ---------- random interruptions: every status, the seven added included ----------
+     The moves are dealt from a shuffled deck, so each comes up once a round (about 20 s), in a new order each
+     round: a conversation twice, a recording, an approval, one task of each kind (a trigger and a long task twice),
+     several tasks, none (twice), a finish, a failure, a hop, things waiting on you (the tasks done), none waiting,
+     night (nothing waiting), day, and the box lost. A conversation, a recording, an approval or a lost box that is
+     on is let go again more often than one comes, so the calm states under them get their turn too. */
   $('#chaos').onclick = () => {
     if (mode === 'chaos') return takeOver();
     takeOver(); mode = 'chaos'; $('#chaos').classList.add('on');
-    const pick = a => a[Math.floor(Math.random() * a.length)], kinds = Object.keys(L.TASKS);
+    const pick = a => a[Math.floor(Math.random() * a.length)], kinds = Object.keys(L.TASKS), task = k => ({ kind: k, label: LABEL[k] });
+    const first = () => agent.status.tasks[0] ? agent.status.tasks[0].label : '小事一件';
+    const moves = [
+      () => upd({ conversation: pick(['listening', 'thinking', 'speaking']) }), () => upd({ conversation: pick(['listening', 'thinking', 'speaking']) }),
+      () => upd({ recording: { label: '会议' } }),
+      () => upd({ attention: { label: '确认一下' } }),
+      ...kinds.map(k => () => upd({ tasks: [task(k)] })), () => upd({ tasks: [task('schedule')] }), () => upd({ tasks: [task('long')] }),
+      () => upd({ tasks: kinds.slice().sort(() => Math.random() - 0.5).slice(0, pick([2, 3])).map(task) }),
+      () => upd({ tasks: [] }), () => upd({ tasks: [] }),
+      () => finish(first()), () => failTask(first()), () => hop(pick(HOPS)),
+      () => upd({ tasks: [], pending: pick([1, 2, 3, 5, 8]) }), () => upd({ pending: 0 }),
+      () => upd({ tasks: [], pending: 0, night: true }), () => upd({ night: false }),
+      () => upd({ reach: 'lost' })
+    ];
+    let deck = [];
     const step = () => {
-      const r = Math.random(), s = agent.status;
-      if (r < 0.25) upd({ conversation: pick(['listening', 'thinking', 'speaking', null, null]) });
-      else if (r < 0.32) upd({ recording: s.recording ? false : { label: '会议' } });
-      else if (r < 0.72) { const n = pick([0, 1, 1, 1, 2, 3]); upd({ tasks: kinds.slice().sort(() => Math.random() - 0.5).slice(0, n).map(k => ({ kind: k, label: LABEL[k] })) }); }
-      else if (r < 0.86) finish(s.tasks[0] ? s.tasks[0].label : '小事一件');
-      else upd({ attention: s.attention ? null : { label: '确认一下' } });
+      const s = agent.status, r = Math.random();
+      if (s.recording && r < 0.6) upd({ recording: false });
+      else if (s.attention && r < 0.6) upd({ attention: null });
+      else if (s.conversation && r < 0.6) upd({ conversation: null });
+      else if (s.reach === 'lost' && r < 0.4) upd({ reach: null });
+      else { if (!deck.length) deck = moves.slice().sort(() => Math.random() - 0.5); deck.pop()(); }
       later((450 + Math.random() * 500) / 1000, step);
     };
     step();

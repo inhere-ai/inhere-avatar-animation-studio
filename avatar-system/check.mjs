@@ -10,8 +10,9 @@
        frame as the mark it was on did (a hair short of it, or just set off towards the dot);
      - the avatar has not come to rest by the end of a run: drops still moving, or drops left over;
      - the number of drops grows without bound.
-   Through the dot: from Complete's tick into each orb state, Working and Recording the dot must stand still for
-   only a moment (0.05-0.25 s), and every change through it must take as the dot the drop the README names. When
+   Through the dot: from Complete's tick into each orb state, Working, Recording, Pending, Night, Adrift and
+   Scheduling the dot must stand still for only a moment (0.05-0.25 s), and every change through it must take as the
+   dot the drop the README names. When
    the dot buds from a drop on its way across, the bud and its parent must blend only as they part: the most their
    blend can add to the dot's edge must grow by at most 0.006 of the frame in a frame.
    Leaving a motion: leaving Complete (at 1.5 and 6.25 s, for Idle and for Listening) a drop moving faster than
@@ -36,8 +37,10 @@
    screen (within a degree on average, 15 at most), and it must not step as a change begins; and leaving it near
    its loop's seam (6.825, 7.0 and 7.1 s) for Listening, no drop may brake harder than 9.5 of the frame a second
    each second.
-   Handing over: the screen's light must not dim between two states (the old light goes as the new one comes
-   in), every light it holds must have a slot in the shader (through every change, and a busy agent), the lights
+   Handing over: within a state the light must never step in a frame, also across a loop's seam (its rim, hue,
+   flow, sheen, strength, and where round the rim its lights sit); the screen's light must not dim between two
+   states (the old light goes as the new one comes in), every light it holds must have a slot in the shader
+   (through every change, and a busy agent), the lights
    must reach the shader as the liquid avatar uploads them (as many as it takes, strongest first), changes that
    keep cutting each other short must not pile up lights without end, and Complete's tick must pour into a dot that
    forms in its middle, not at its far tip. A motion's own light with a malformed light, bloom or wave in it (or an
@@ -53,13 +56,16 @@
    getter that throws) must stop neither the avatar nor the tool's stage, nor a frame that throws the tool's loop. A shape's
    light read from a motion must fade in as it leaves the centre, and a view's ink that is not a colour must be
    drawn in the surface's own (white on a dark view).
-   The agent: each status must give its one state (and every state must be some status's), in the order of
-   priority (starting up over a recording), with the rules the README gives, timed on the agent's own clock:
-   Idle 0.25 s after a long conversation and 0.7 s after one 0.1 s long, a task 0.25 s after Idle and 0.7 s
-   after another that showed for 0.1 s (the debounce, after the minDwell of the state it replaces), and at once
-   after a conversation, an approval or a recording; the holds of Turn on and Complete (a hold of 0 kept), a
+   The agent: each status must give its one state (and every one of the 22 states must be some status's), in the
+   order of priority (starting up over a recording; for the seven added, an approval over a finish over a failure
+   over Found over Hop over Adrift over the tasks over Pending over Night over Idle), with the rules the README gives,
+   timed on the agent's own clock: Idle 0.25 s after a long conversation and 0.7 s after one 0.1 s long (and so
+   Pending, Night and Adrift, which come at once after Turn on), a task 0.25 s after Idle and 0.7 s after another
+   that showed for 0.1 s (the debounce, after the minDwell of the state it replaces; a long task and a schedule
+   alike), and at once after a conversation, an approval or a recording; the holds of Turn on and Complete (a hold of 0 kept), a
    power cycle dropping a finish, done() taking the oldest task for a label it does not know and a second
-   finish saying its own; and the captions as documented (the offline line, one 'caption' event a line, 6 in a
+   finish saying its own; and the captions as documented (the app's words in zh and en, with a label, for one, and
+   Hop's by its kind; the privacy light's line on Idle alone; one 'caption' event a line, 6 in a
    5.5 s recording, and Turn on's line while Turn on plays with the next state held behind it, at 0.5x and at
    0.1x, where Turn on must still play to its end, and with two avatars until the one driving hands over).
    Through the agent, the power going off must cut Turn on short and detach() must drop a state held behind
@@ -83,6 +89,20 @@
    due time, one slower than a tenth of full speed not for ever (at 0.02x, under 160 s, a flickering status
    included), and set() or jump() must never leave the agent waiting. A step or speed of Infinity or NaN must
    break no clock, and an agent listener that throws must stop nothing.
+   The one-shots: Stumble, Found and Hop must each play to its end in the avatar the agent drives (as Complete's
+   tick is seen through), over Working and from Idle, at 1x and 0.5x, paused for a moment, and paused for good
+   (holding the agent only as long as a twin going on at full speed), with the caption in step; the power, a
+   recording, the conversation and an approval must cut in at once, and another task or a finish must wait for it
+   (Complete then shows for its whole hold, and with a completeHold of 0 until its tick is seen, as at rest);
+   one asked for again while it shows must play once; the power going off must clear them, failed() and hop()
+   must be ignored while it is off, and done() then must take its task off, its Complete running out behind Turn
+   on (unless completeHold outlasts it); with no avatar each is held for its length and the debounce, and a finish
+   asked during it (a completeHold of 0 too) must still show Complete after it. A new loss 1 s into
+   Found must cancel it (back to Adrift after the debounce), a loss of 0.1 s must leave it playing to its end, and a
+   reach that flickers every 0.1 s for 2.5 s must show Found once and end in step with the agent. Pending must show
+   1-5 pips (7 shows 5, its line says 7), and a count sent 3, 5 or 7 s into it must move the drops exactly as with no
+   change until the dot between loops, none faster than 0.05 of the frame in a frame, the next loop showing it; one
+   sent during the change into Pending must show from its first loop.
    Edge cases:
      - info() read straight after set() must give what the next frame gives (the mode, the length and the new
        state's clock), in changes that cover all five ways;
@@ -183,7 +203,8 @@ s2.push([t, 'idle']);
 run('random interrupts', s2, t + 6);
 run('power cycle', [[0.5, 'off'], [8, 'on'], [17, 'listening'], [17.2, 'off'], [18, 'idle']], 30);
 /* Through the dot. The new picture buds out as the old one lands, so the dot stands still only for a moment between
-   them: Complete's tick (left at SEEN) into each orb state, Working and Recording, the drops drawn as discs at 160 px,
+   them: Complete's tick (left at SEEN) into each orb state, Working, Recording and the four loops added (Pending,
+   Night, Adrift, Scheduling), the drops drawn as discs at 160 px,
    the ink stands still (under 0.0002 of the screen changing in a frame) for at least 0.05 s and at most 0.25 s (the
    approved runtime: 0.1-0.2 s). And the dot is the drop the README names: the biggest drop over the centre (covering
    it by more than a quarter of its radius); with none, the first at the top, unless another is under three quarters
@@ -204,7 +225,7 @@ run('power cycle', [[0.5, 'off'], [8, 'on'], [17, 'listening'], [17.2, 'off'], [
     return g;
   };
   let most = 0, mostAt = '', least = Infinity, leastAt = '';
-  for (const to of ['orb-working', 'orb-searching', 'orb-listening', 'orb-solving', 'orb-weaving', 'working', 'recording']) {
+  for (const to of ['orb-working', 'orb-searching', 'orb-listening', 'orb-solving', 'orb-weaving', 'working', 'recording', 'pending', 'night', 'adrift', 'scheduling']) {
     const av = L.createAvatar({ start: 'complete' });
     for (let i = 0; i < Math.round(L.SEEN.complete * 60); i++) av.tick(1 / 60);
     let was = discs(av), still = 0, longest = 0;
@@ -694,9 +715,12 @@ console.log('liquid avatar: hand-over check');
      faster. Its amount (rim, lights, blooms) may pass below where it ends only by a state's own light. */
   const amount = g => (g.rim || 0) + (g.lights || []).reduce((a, o) => a + (o.al || 0), 0) + (g.blooms || []).reduce((a, o) => a + (o.al || 0), 0);
   let worst = 0, at = '';
-  for (const [from, to] of [['complete', 'idle'], ['complete', 'orb-solving'], ['complete', 'recording'], ['complete', 'listening'], ['listening', 'idle'], ['thinking', 'idle'], ['orb-weaving', 'idle'], ['working', 'idle']]) {
+  /* (the one-shots added are left 1 s into them, before they hand over to Idle by themselves) */
+  for (const [from, to, at = 4.1] of [['complete', 'idle'], ['complete', 'orb-solving'], ['complete', 'recording'], ['complete', 'listening'], ['listening', 'idle'], ['thinking', 'idle'], ['orb-weaving', 'idle'], ['working', 'idle'],
+    ['complete', 'pending'], ['complete', 'scheduling'], ['pending', 'idle'], ['night', 'idle'], ['idle', 'night'], ['adrift', 'found'], ['adrift', 'idle'], ['scheduling', 'idle'],
+    ['found', 'idle', 1], ['stumble', 'working', 1], ['hop', 'idle', 1], ['working', 'stumble'], ['idle', 'hop']]) {
     const av = L.createAvatar({ start: from });
-    for (let i = 0; i < Math.round(4.1 * 60); i++) av.tick(1 / 60);
+    for (let i = 0; i < Math.round(at * 60); i++) av.tick(1 / 60);
     const before = amount(av.frame.light); let low = Infinity;
     av.set(to);
     for (let i = 0; i < 90; i++) { av.tick(1 / 60); low = Math.min(low, amount(av.frame.light)); }
@@ -706,7 +730,7 @@ console.log('liquid avatar: hand-over check');
   if (worst > 0.15) fail('light', 'the screen dims by ' + worst.toFixed(2) + ' between ' + at + ', below both lights it passes between');
   /* Complete's tick pours into a dot that forms in its middle, not at its far tip */
   let far = 0;
-  for (const [t, to] of [[L.SEEN.complete, 'idle'], [3.0, 'recording'], [L.SEEN.complete, 'orb-solving']]) {
+  for (const [t, to] of [[L.SEEN.complete, 'idle'], [3.0, 'recording'], [L.SEEN.complete, 'orb-solving'], [L.SEEN.complete, 'pending'], [L.SEEN.complete, 'scheduling']]) {
     const av = L.createAvatar({ start: 'complete' });
     for (let i = 0; i < Math.round(t * 60); i++) av.tick(1 / 60);
     av.set(to);
@@ -728,11 +752,12 @@ console.log('liquid avatar: hand-over check');
     }
   }
   {
-    const KINDS = ['act', 'search', 'transcribe', 'schedule', 'remember'], pick = arr => arr[Math.floor(rnd() * arr.length)];
+    const KINDS = ['act', 'search', 'transcribe', 'schedule', 'remember', 'long'], pick = arr => arr[Math.floor(rnd() * arr.length)];
     const ag = L.createAgent({ status: { power: 'on' } }), av = L.createAvatar({ agent: ag });
     const moves = [() => ag.update({ conversation: pick([null, 'listening', 'thinking', 'speaking']) }), () => ag.update({ recording: rnd() < 0.5 }),
       () => ag.update({ attention: rnd() < 0.5 ? { label: 'x' } : null }), () => ag.done(),
-      () => ag.update({ tasks: Array.from({ length: Math.floor(rnd() * 3) }, () => ({ kind: pick(KINDS), label: 'k' + Math.floor(rnd() * 9) })) })];
+      () => ag.update({ tasks: Array.from({ length: Math.floor(rnd() * 3) }, () => ({ kind: pick(KINDS), label: 'k' + Math.floor(rnd() * 9) })) }),
+      () => pick([() => ag.update({ pending: Math.floor(rnd() * 7) }), () => ag.update({ night: rnd() < 0.5 }), () => ag.update({ reach: rnd() < 0.5 ? 'lost' : null }), () => ag.failed(), () => ag.hop('acknowledged')])()];
     for (let t = 0, next = 1; t < 120; t += 1 / 60) {
       if (t >= next) { pick(moves)(); next = t + 0.15 + rnd() * 1.05; }
       av.tick(1 / 60); const n = need(av); if (n > most) { most = n; mostAt = 'a busy agent'; }
@@ -777,6 +802,47 @@ console.log('liquid avatar: hand-over check');
     }
   }
   if (pile > 64) fail('light', 'set() calls that keep cutting each other short piled up ' + pile + ' lights in a minute');
+  /* within each state the light moves on smoothly: over one loop and a second past its seam into the next (a one-shot,
+     all of it; a loop over 30 s, its first 30 s and a second either side of its seam) at 60 fps, no frame's change in
+     the rim, the hue, the flow, the sheen, the lights' strength in all, or where round the rim the lights sit (their
+     strength in 36 sectors, so a light that jumps along the rim shows) is a step, over 0.01 and over 4 times the
+     larger of the changes in the frames either side. A motion's light is read from its picture, so a motion that
+     lists its marks in a new order from one frame to the next (Scheduling's trades once did) reads as marks leaping
+     across the ring, and its light flashes; and a light that does not end its loop as it began steps at the seam
+     (Night's breath and Complete's two lights once did). A loop is read a frame further either side, so each change
+     in it is judged against both its neighbours (its first is judged at its seam); a one-shot's first and last change
+     against the one neighbour each has. */
+  let steps = 0, stepAt = '', calmest = 0;
+  const SECTORS = 36, sectors = ls => {
+    const h = new Array(SECTORS).fill(0);
+    for (const o of ls) {
+      const al = +o.al || 0, f = ((+o.a / (2 * Math.PI) * SECTORS) % SECTORS + SECTORS) % SECTORS;
+      if (!(al > 0) || !isFinite(f)) continue;
+      const j = Math.floor(f) % SECTORS, u = f - Math.floor(f); h[j] += al * (1 - u); h[(j + 1) % SECTORS] += al * u;
+    }
+    return h;
+  };
+  const CH = ['rim', 'hue', 'flow', 'sheen', 'lights', 'where the lights sit'];
+  for (const st of A.STATES) {
+    const pad = st.once ? 0 : 1;
+    for (const [t0, t1] of st.once ? [[0, Math.min(st.len, 30)]] : st.len <= 30 ? [[0, st.len + 1]] : [[0, 30], [st.len - 1, st.len + 1]]) {
+      const i0 = Math.round(t0 * 60) - pad, seq = [];
+      for (let i = i0; i <= Math.round(t1 * 60) + pad; i++) {
+        const g = A.gradientAt(st, i / 60), ls = g.lights || [];
+        seq.push([+g.rim || 0, +g.hue || 0, +g.flow || 0, +g.sheen || 0, ls.reduce((a, o) => a + (+o.al || 0), 0), sectors(ls)]);
+      }
+      for (let k = 0; k < CH.length; k++) {
+        const d = seq.slice(1).map((x, i) => k < 5 ? Math.abs(x[k] - seq[i][k]) : x[k].reduce((a, v, j) => a + Math.abs(v - seq[i][k][j]), 0));
+        for (let i = pad; i < d.length - pad; i++) {
+          const side = Math.max(i > 0 ? d[i - 1] : 0, i + 1 < d.length ? d[i + 1] : 0);
+          if (d[i] > 0.01 && d[i] > 4 * side) { steps++; if (!stepAt) stepAt = st.id + ' ' + CH[k] + ' ' + d[i].toFixed(3) + ' at ' + ((i0 + i + 1) / 60).toFixed(2) + ' s'; }
+          else calmest = Math.max(calmest, d[i] > 0.01 ? d[i] / Math.max(side, 1e-9) : 0);
+        }
+      }
+    }
+  }
+  if (steps) fail('light', 'a state\'s light steps in a frame ' + steps + ' times, first ' + stepAt);
+  else console.log('  ' + 'within each of the ' + A.STATES.length + ' states the light never steps in a frame (rim, hue, flow, sheen, and the lights\' strength and place at 60 fps over a loop and across its seam; the sharpest change is ' + calmest.toFixed(1) + 'x the frames beside it);');
   console.log('  ' + 'the light dims at most ' + worst.toFixed(2) + ' below both ends of a change; Complete\'s dot forms within ' + far.toFixed(3) + ' of the centre;');
   console.log('  ' + 'it holds at most ' + most + ' lights (' + mostAt + ') for the shader\'s ' + slots + ', and uploads them through packLights;');
   console.log('  ' + 'set() every 0.15-1.2 s holds up to ' + pileJoined[1] + ', every 0.05-0.3 s up to ' + pileJoined[0] + ' (' + pile + ' before joining) in a minute;');
@@ -1079,30 +1145,45 @@ console.log('liquid avatar: agent check');
     idle: {}, listening: { conversation: 'listening' }, recording: { recording: true }, speaking: { conversation: 'speaking' },
     thinking: { conversation: 'thinking' }, working: { tasks: [{ kind: 'act' }] }, attention: { attention: { label: 'ok?' } }, off: { power: 'off' },
     'orb-working': { tasks: [{ kind: 'search' }, { kind: 'act' }] }, 'orb-searching': { tasks: [{ kind: 'search' }] },
-    'orb-listening': { tasks: [{ kind: 'transcribe' }] }, 'orb-solving': { tasks: [{ kind: 'schedule' }] }, 'orb-weaving': { tasks: [{ kind: 'remember' }] }
+    'orb-listening': { tasks: [{ kind: 'transcribe' }] }, 'orb-solving': { tasks: [{ kind: 'long' }] }, 'orb-weaving': { tasks: [{ kind: 'remember' }] },
+    pending: { pending: 3 }, night: { night: true }, adrift: { reach: 'lost' }, scheduling: { tasks: [{ kind: 'schedule' }] }
   };
   const seen = new Set();
   for (const id in ONE) { const ag = fresh(ONE[id]); want(ag.state === id, 'the status for ' + id + ' gave ' + ag.state); seen.add(ag.state); }
   { const ag = L.createAgent({ status: { power: 'off' } }); ag.update({ power: 'on' }); seen.add(ag.state); want(ag.state === 'on', 'power on gave ' + ag.state);
     step(ag, 2); ag.done('x'); want(ag.state === 'on', 'a task finishing cut the boot short'); step(ag, 10); want(ag.state === 'idle', 'after the boot: ' + ag.state); }
   { const ag = L.createAgent(); ag.done('x'); seen.add(ag.state); want(ag.state === 'complete', 'done() gave ' + ag.state); step(ag, 4.5); want(ag.state === 'idle', 'after Complete: ' + ag.state); }
-  want(A.STATES.length === 15 && A.STATES.every(s => seen.has(s.id)), 'not every state is some status: ' + A.STATES.map(s => s.id).filter(id => !seen.has(id)).join(', '));
+  { const ag = fresh({ reach: 'lost' }); ag.update({ reach: null }); seen.add(ag.state); want(ag.state === 'found', 'the box reached again gave ' + ag.state); step(ag, 4); want(ag.state === 'idle', 'after Found: ' + ag.state); }
+  { const ag = fresh({ tasks: [{ kind: 'act', label: 'a' }] }); ag.failed('a'); seen.add(ag.state); want(ag.state === 'stumble' && !ag.status.tasks.length, 'failed(a) gave ' + ag.state + ', with ' + ag.status.tasks.length + ' tasks left'); step(ag, A.byId('stumble').len + 0.53); want(ag.state === 'idle', 'after Stumble: ' + ag.state); }
+  { const ag = fresh({}); ag.hop('acknowledged'); seen.add(ag.state); want(ag.state === 'hop', 'hop() gave ' + ag.state); step(ag, A.byId('hop').len + 0.58); want(ag.state === 'idle', 'after Hop: ' + ag.state); }
+  want(A.STATES.length === 22 && A.STATES.every(s => seen.has(s.id)), 'not every state is some status: ' + A.STATES.map(s => s.id).filter(id => !seen.has(id)).join(', '));
   want(L.STATUS.every((s, i) => A.STATES[i] && s.id === A.STATES[i].id), 'InHereLiquid.STATUS and InHereAvatar.STATES differ');
   want(fresh({ tasks: [{ kind: 'something new' }] }).state === 'working', 'an unknown kind of task is not Working');
   /* priority */
   for (const [p, id] of [[{ power: 'off', recording: true }, 'off'], [{ recording: true, conversation: 'speaking' }, 'recording'],
     [{ conversation: 'thinking', attention: { label: 'a' } }, 'thinking'], [{ attention: { label: 'a' }, tasks: [{ kind: 'search' }, { kind: 'act' }] }, 'attention'],
     [{ tasks: [{ kind: 'search' }, { kind: 'search' }] }, 'orb-working']]) { const got = fresh(p).state; want(got === id, JSON.stringify(p) + ' gave ' + got + ', not ' + id); }
+  /* and the seven added, in the README's order (what the status gives, whatever is held) */
+  for (const [what, p, fn, id] of [['an approval and a finish', { attention: { label: 'a' } }, ag => ag.done(), 'attention'],
+    ['a finish and a failure', {}, ag => { ag.done(); ag.failed(); }, 'complete'], ['a failure and Found', { reach: 'lost' }, ag => { ag.failed(); ag.update({ reach: null }); }, 'stumble'],
+    ['Found and Hop', { reach: 'lost' }, ag => { ag.hop('acknowledged'); ag.update({ reach: null }); }, 'found'], ['Hop and Adrift', { reach: 'lost' }, ag => ag.hop('acknowledged'), 'hop'],
+    ['Adrift and several tasks', { reach: 'lost', tasks: [{ kind: 'search' }, { kind: 'act' }] }, null, 'adrift'],
+    ['a long task, Pending and Night', { tasks: [{ kind: 'long' }], pending: 2, night: true }, null, 'orb-solving'], ['a schedule and Pending', { tasks: [{ kind: 'schedule' }], pending: 2 }, null, 'scheduling'],
+    ['Pending and Night', { pending: 2, night: true }, null, 'pending'], ['Night and Idle', { night: true }, null, 'night'],
+    ['the power off with all of them', { power: 'off', reach: 'lost', pending: 3, night: true, tasks: [{ kind: 'act' }] }, ag => { ag.failed(); ag.hop('x'); ag.done(); }, 'off']]) {
+    const ag = fresh(p); if (fn) fn(ag); const got = ag.resolve(); want(got === id, what + ' gave ' + got + ', not ' + id);
+  }
   /* a blip changes nothing; a change that stands switches after the debounce, and the caption waits with it */
-  { const ag = fresh({ tasks: [{ kind: 'search', label: 'a' }] }), ev = []; ag.on('state', id => ev.push(id));
-    ag.update({ tasks: [{ kind: 'schedule', label: 'b' }] }); step(ag, 4 / 60); ag.update({ tasks: [{ kind: 'search', label: 'a' }] }); step(ag, 1);
-    want(!ev.length, 'a blip of 67 ms changed the state');
-    ag.update({ tasks: [{ kind: 'schedule', label: 'b' }] }); step(ag, 0.2); want(ag.state === 'orb-searching' && ag.caption === '正在搜索：a', 'switched, or the caption ran ahead, before 0.25 s');
-    step(ag, 0.1); want(ag.state === 'orb-solving' && ag.caption === '正在安排日程：b', 'no switch after 0.25 s: ' + ag.state + ' ' + ag.caption); }
+  for (const [kind, id, line] of [['long', 'orb-solving', '正在一步步做：b'], ['schedule', 'scheduling', '正在添加触发器：b']]) {
+    const ag = fresh({ tasks: [{ kind: 'search', label: 'a' }] }), ev = []; ag.on('state', id => ev.push(id));
+    ag.update({ tasks: [{ kind, label: 'b' }] }); step(ag, 4 / 60); ag.update({ tasks: [{ kind: 'search', label: 'a' }] }); step(ag, 1);
+    want(!ev.length, 'a blip of 67 ms (' + kind + ') changed the state');
+    ag.update({ tasks: [{ kind, label: 'b' }] }); step(ag, 0.2); want(ag.state === 'orb-searching' && ag.caption === '正在搜索：a', 'switched, or the caption ran ahead, before 0.25 s (' + kind + ')');
+    step(ag, 0.1); want(ag.state === id && ag.caption === line, 'no switch after 0.25 s: ' + ag.state + ' ' + ag.caption); }
   /* done(label) takes that task, or else the oldest */
-  { const ag = fresh({ tasks: [{ kind: 'search', label: 'a' }, { kind: 'schedule', label: 'b' }] });
-    want(ag.caption === '同时在做 2 件事：a · b', 'the caption for several tasks: ' + ag.caption);
-    ag.done('b'); want(ag.status.tasks.length === 1 && ag.status.tasks[0].label === 'a' && ag.caption === '完成了：b', 'done(b): ' + JSON.stringify(ag.status.tasks) + ' ' + ag.caption);
+  { const ag = fresh({ tasks: [{ kind: 'search', label: 'a' }, { kind: 'long', label: 'b' }] });
+    want(ag.caption === '正盯着 2 个任务：a · b', 'the caption for several tasks: ' + ag.caption);
+    ag.done('b'); want(ag.status.tasks.length === 1 && ag.status.tasks[0].label === 'a' && ag.caption === '做完了：b', 'done(b): ' + JSON.stringify(ag.status.tasks) + ' ' + ag.caption);
     step(ag, 3.6); want(ag.state === 'orb-searching', 'after Complete: ' + ag.state); }
   /* the recording's clock */
   { const ag = L.createAgent(); ag.update({ recording: { label: '品牌评审', elapsed: 125 } }); step(ag, 3.05); want(ag.caption === '正在录音：品牌评审 · 02:08', 'the recording caption: ' + ag.caption); }
@@ -1127,11 +1208,22 @@ console.log('liquid avatar: agent check');
       const got = rule[key] = until(ag, () => ag.state === 'idle');
       want(near(got, s), 'Idle came ' + sec(got) + ' after a conversation ' + long + ' s long ended, not ' + s + ' s after');
     }
-    {
+    for (const [kind, id] of [['long', 'orb-solving'], ['schedule', 'scheduling']]) {
       const ag = agentFor({}); step(ag, 1); ag.update({ tasks: [{ kind: 'search', label: 'a' }] });
-      const first = rule.taskFirst = until(ag, () => ag.state === 'orb-searching'); step(ag, 0.1); ag.update({ tasks: [{ kind: 'schedule', label: 'b' }] });
-      const next = rule.taskNext = until(ag, () => ag.state === 'orb-solving');
-      want(near(first, 0.25) && near(next, 0.7), 'a task starting from Idle came ' + sec(first) + ' after it (not 0.25 s), and one giving way to another 0.1 s after it showed, ' + sec(next) + ' after (not 0.7 s)');
+      const first = rule.taskFirst = until(ag, () => ag.state === 'orb-searching'); step(ag, 0.1); ag.update({ tasks: [{ kind, label: 'b' }] });
+      const next = rule.taskNext = until(ag, () => ag.state === id);
+      want(near(first, 0.25) && near(next, 0.7), 'a task starting from Idle came ' + sec(first) + ' after it (not 0.25 s), and one (' + kind + ') giving way to another 0.1 s after it showed, ' + sec(next) + ' after (not 0.7 s)');
+    }
+    /* Pending, Night and Adrift come back as Idle does when a conversation ends, 0.25 s after a long one (held, as it
+       may go on); after Turn on, at once (held behind it in the avatar, so no Idle shows between) */
+    rule.rest = [];
+    for (const [id, p] of [['pending', { pending: 2 }], ['night', { night: true }], ['adrift', { reach: 'lost' }]]) {
+      const ag = agentFor(p); step(ag, 1); ag.update({ conversation: 'speaking' }); step(ag, 3); ag.update({ conversation: null });
+      const got = until(ag, () => ag.state === id);
+      const b = agentFor(Object.assign({ power: 'off' }, p)); step(b, 1); b.update({ power: 'on' });
+      let k = 0; while (b.state === 'on' && k < 12 * 240) { b.tick(1 / 240); k++; }
+      rule.rest.push(got);
+      want(near(got, 0.25) && b.state === id && near(k / 240, ON), id + ' came ' + sec(got) + ' after a conversation 3 s long ended (not 0.25 s), and after Turn on (' + ON.toFixed(2) + ' s) the agent showed ' + b.state + ' ' + sec(k / 240) + ' after the power came on');
     }
     for (const [name, on, off] of [['a conversation', { conversation: 'speaking' }, { conversation: null }], ['an approval', { attention: { label: 'ok?' } }, { attention: null }],
       ['a recording', { recording: true }, { recording: false }]]) {
@@ -1153,7 +1245,7 @@ console.log('liquid avatar: agent check');
       const ag = agentFor({ tasks: [{ kind: 'search', label: 'old' }, { kind: 'act', label: 'new' }, { kind: 'act', label: 'b' }] }); step(ag, 1);
       ag.done('zzz'); const left = ag.status.tasks.map(k => k.label).join(', '); step(ag, 1); ag.done('b'); step(ag, 0.1);
       want(left === 'new, b', 'done() with a label it does not know left the tasks ' + left + ', not new, b (the oldest taken off)');
-      want(ag.caption === C.complete + C.sep + 'b', 'a second finish, of b, 1 s into Complete said ' + ag.caption);
+      want(ag.caption === C.labelled.complete + C.sep + 'b', 'a second finish, of b, 1 s into Complete said ' + ag.caption);
     }
     {
       const ag = agentFor({}); step(ag, 1); ag.update({ offline: true });
@@ -1202,7 +1294,7 @@ console.log('liquid avatar: agent check');
     run(() => ag.done('a'));
     for (let i = 0; i < 8 * 60; i++) run(() => av.tick(1 / 60));
     console.error = err;
-    want(!threw && reports === 1 && ag.state === 'working' && av.info().state === 'working' && ag.caption === '正在执行：b', 'an agent listener that throws, registered ' + (first ? 'before' : 'after') + ' the avatar: ' +
+    want(!threw && reports === 1 && ag.state === 'working' && av.info().state === 'working' && ag.caption === '正在做：b', 'an agent listener that throws, registered ' + (first ? 'before' : 'after') + ' the avatar: ' +
       threw + ' throws escaped, ' + reports + ' reports, the agent in ' + ag.state + ', the avatar in ' + av.info().state + ', the caption ' + ag.caption); av.detach();
   }
   /* a 'state' listener added before the avatar that changes the status as it hears of a change: the avatar follows the
@@ -1302,7 +1394,7 @@ console.log('liquid avatar: agent check');
      still plays to its end */
   {
     const ON = A.byId('on').len, C = L.CAPTIONS.zh;
-    for (const [sp, dark, fps, secs, lines] of [[0.5, true, 60, 30, C.complete + C.sep + 'x|' + C.idle], [0.1, false, 30, 100, C.working + C.sep + 'a']]) {
+    for (const [sp, dark, fps, secs, lines] of [[0.5, true, 60, 30, C.labelled.complete + C.sep + 'x|' + C.idle], [0.1, false, 30, 100, C.labelled.working + C.sep + 'a']]) {
       const ag = L.createAgent({ status: Object.assign({}, CLEAN, dark ? { power: 'off' } : { tasks: [{ kind: 'act', label: 'a' }] }) }), av = L.createAvatar({ agent: ag });
       for (let i = 0; i < 2 * fps; i++) av.tick(1 / fps);
       av.speed = sp;
@@ -1361,12 +1453,12 @@ console.log('liquid avatar: agent check');
   /* Complete is seen through: in the avatar the agent drives, a calm change waits until the tick has landed and
      swelled (SEEN), before it flows back at 4.5 s, and the caption waits with it; an urgent one still cuts in */
   for (const [name, before, after] of [
-    ['several tasks', { tasks: [{ kind: 'search', label: 'a' }, { kind: 'schedule', label: 'b' }] }, ag => ag.done('a')],
+    ['several tasks', { tasks: [{ kind: 'search', label: 'a' }, { kind: 'long', label: 'b' }] }, ag => ag.done('a')],
     ['a search', { tasks: [{ kind: 'search', label: 'a' }] }, ag => ag.done('a')],
     ['a task', { tasks: [{ kind: 'act', label: 'a' }] }, ag => ag.done('a')],
     ['a reply', { conversation: 'speaking' }, ag => { ag.update({ conversation: null }); ag.done('r'); }],
     ['listening', { conversation: 'listening' }, ag => { ag.update({ conversation: null }); ag.done('x'); }],
-    ['an approval', { attention: { label: 'ok?' }, tasks: [{ kind: 'schedule', label: 'b' }] }, ag => { ag.update({ attention: null }); ag.done('b'); }]]) {
+    ['an approval', { attention: { label: 'ok?' }, tasks: [{ kind: 'long', label: 'b' }] }, ag => { ag.update({ attention: null }); ag.done('b'); }]]) {
     const ag = L.createAgent({ status: Object.assign({}, CLEAN, before) }), av = L.createAvatar({ agent: ag });
     for (let i = 0; i < 240; i++) av.tick(1 / 60);
     after(ag);
@@ -1376,7 +1468,7 @@ console.log('liquid avatar: agent check');
       const was = av.info(); av.tick(1 / 60); const now = av.info();
       if (was.state === 'complete' && !was.transition && now.state !== 'complete') left = was.t;
       if (ag.state !== 'complete' && now.state === 'complete' && !now.transition) ahead = true;
-      if (ag.caption.startsWith(L.CAPTIONS.zh.complete) !== (ag.state === 'complete')) offStep++;
+      if ((ag.caption === L.CAPTIONS.zh.complete || ag.caption.startsWith(L.CAPTIONS.zh.labelled.complete + L.CAPTIONS.zh.sep)) !== (ag.state === 'complete')) offStep++;
     }
     /* (left is its clock a frame before: the change comes in the frame that reaches SEEN) */
     want(left != null && left >= L.SEEN.complete - 1 / 60 - 1e-6 && left < 4.5, 'after ' + name + ', Complete was left at ' + (left == null ? 'no time' : left.toFixed(2) + ' s') + ' of its clock, not once its tick had landed and swelled');
@@ -1503,7 +1595,7 @@ console.log('liquid avatar: agent check');
        its one limit, and Complete is still left only once a tick has shown in its loop */
     let flickers = 0;
     {
-      const KINDS = ['act', 'schedule', 'remember', 'transcribe'], spread = k => 0.4 + 0.58 * (k * 0.6180339887 % 1);
+      const KINDS = ['act', 'long', 'remember', 'transcribe'], spread = k => 0.4 + 0.58 * (k * 0.6180339887 % 1);
       for (const [sp, db, secs] of [[1, 0, 12], [1, 0, 13], [1, 0, 14], [0.5, 0, 13], [0.5, 0, 28], [0.5, 0, 30], [1, 1, 12], [1, 1, 14], [0.5, 1, 28], [0.5, 1, 30], [1, 0, 240], [0.5, 0, 240], [0.1, 0, 400]]) {
         const ag = agentFor({ tasks: [{ kind: 'search', label: 'a' }] }, db ? { debounce: db } : null), av = L.createAvatar({ agent: ag });
         for (let i = 0; i < 240; i++) av.tick(1 / 60);
@@ -1531,7 +1623,7 @@ console.log('liquid avatar: agent check');
       want(done === n && shown(left, 1 / 60, LEN), 'tasks that finished once a loop, ' + n + ' in all (' + done + ' did), each while the agent waited for the tick, and Complete was not seen through: ' + say(left)); av.detach();
     }
     /* a short hold: the change comes due while the old picture still gathers into the dot */
-    for (const [name, before, after] of [['Orb-solving', { tasks: [{ kind: 'schedule', label: 'a' }] }, ag => ag.done('a')],
+    for (const [name, before, after] of [['Orb-solving', { tasks: [{ kind: 'long', label: 'a' }] }, ag => ag.done('a')], ['Scheduling', { tasks: [{ kind: 'schedule', label: 'a' }] }, ag => ag.done('a')],
       ['Recording', { recording: true }, ag => { ag.update({ recording: false }); ag.done('x'); }], ['Working', { tasks: [{ kind: 'act', label: 'a' }] }, ag => ag.done('a')]]) {
       const ag = agentFor(before, { completeHold: 0.1, debounce: 0, minDwell: 0 }), av = L.createAvatar({ agent: ag });
       for (let i = 0; i < 240; i++) av.tick(1 / 60);
@@ -1707,7 +1799,7 @@ console.log('liquid avatar: agent check');
       for (let i = 0; i < 240; i++) av.tick(1 / 60);
       av.speed = 0.05; ag.done('a');
       const from = ag.completeHold + ag.debounce + 0.05; let next = from, k = 0;
-      const left = leaving(av, 200, 30, t => { if (t >= next - 1e-9 && t < from + 60) { ag.update({ tasks: [{ kind: k++ % 2 ? 'act' : 'schedule', label: 'b' }] }); next += 0.2; } });
+      const left = leaving(av, 200, 30, t => { if (t >= next - 1e-9 && t < from + 60) { ag.update({ tasks: [{ kind: k++ % 2 ? 'act' : 'long', label: 'b' }] }); next += 0.2; } });
       flickers++;
       want(shown(left, 0.05 / 30, LEN), 'at 0.05x, with the tasks changing every 0.2 s for a minute, Complete was not seen through: ' + say(left)); av.detach();
     }
@@ -1739,10 +1831,312 @@ console.log('liquid avatar: agent check');
     console.log('  ' + 'a stopped avatar holds the agent as long as one going on at full speed (' + stopCases + ' cases; behind Turn on +' + behindOn.map(g => g.toFixed(2)).join(', +') + ' s), one never');
     console.log('  ' + 'ticked until the change is due, and one at 0.02x for ' + (slowest == null ? '?' : slowest.toFixed(0)) + ' s (' + (flicker == null ? '?' : flicker.toFixed(0)) + ' s with a flickering status)');
   }
+  /* ---------- the one-shots: Stumble, Found and Hop ----------
+     Each is held as Complete is: the agent keeps it as long as its picture (a timer of its length) and, in the avatar
+     it drives, until that picture has played to its end (SEEN), then goes to whatever the status gives, so the avatar
+     hands over to the state underneath. Over Working and from Idle, at 1x and 0.5x, paused for a moment, and paused
+     for good (held as long as a twin going on at full speed), with the caption in step; the power, a recording, the
+     conversation and an approval cut in at once; another task, and a finish, wait for it; one asked for again while
+     it shows plays once; the power going off clears them, and failed() and hop() are ignored while it is off (with
+     Turn on sped up to 0.96 s for those, shorter than the one-shots, so a timer left running would show); with
+     no avatar each is held for its length and the debounce */
+  const shots = { cases: 0, left: {}, plain: {} };
+  {
+    const C = L.CAPTIONS.zh, LEN = id => A.byId(id).len;
+    const LINE = { stumble: C.stumble, found: C.found, hop: C.hop.acknowledged };
+    /* how each is asked for, from a status whose state, once it has played, is Working (over) or Idle (idle) */
+    const KICK = {
+      stumble: { over: { tasks: [{ kind: 'act', label: 'a' }, { kind: 'act', label: 'b' }] }, idle: { tasks: [{ kind: 'act', label: 'a' }] }, kick: ag => ag.failed('a') },
+      found: { over: { tasks: [{ kind: 'act', label: 'a' }], reach: 'lost' }, idle: { reach: 'lost' }, kick: ag => ag.update({ reach: null }) },
+      hop: { over: { tasks: [{ kind: 'act', label: 'a' }] }, idle: {}, kick: ag => ag.hop('acknowledged') }
+    };
+    /* one avatar following an agent, the one-shot asked for after 4 s; each(t, r) runs before each frame. Gives the
+       avatar's clock in the one-shot the frame before it left it, when the agent left it, whether the agent left it
+       first, the frames in which the caption said the one-shot's line while the agent was elsewhere (or not while it
+       was there), the agent's states in turn, and where it ended */
+    const play = (id, from, o = {}) => {
+      const K = KICK[id], ag = L.createAgent({ status: Object.assign({}, CLEAN, K[from]), completeHold: o.hold }), av = L.createAvatar({ agent: ag });
+      for (let i = 0; i < 240; i++) av.tick(1 / 60);
+      av.speed = o.sp || 1;
+      K.kick(ag);
+      const r = { ag, av, asked: ag.state, left: null, gone: null, ahead: false, offStep: 0, states: [ag.state] };
+      for (let i = 0; i < (o.secs || 20) * 60; i++) {
+        const was = av.info();
+        if (o.each) o.each(i / 60, r);
+        av.tick(1 / 60); const now = av.info();
+        if (r.left == null && was.state === id && !was.transition && now.state !== id) r.left = was.t;
+        if (ag.state !== id && now.state === id && !now.transition) r.ahead = true;
+        if (r.gone == null && ag.state !== id) r.gone = (i + 1) / 60;
+        if (ag.state !== r.states[r.states.length - 1]) r.states.push(ag.state);
+        if ((ag.caption === LINE[id]) !== (ag.state === id)) r.offStep++;
+      }
+      r.end = ag.state; r.shows = av.info().state; av.detach();
+      return r;
+    };
+    const tell = r => (r.left == null ? 'the avatar never left it' : 'the avatar left it at ' + r.left.toFixed(2) + ' s') + ', the agent ' + (r.gone == null ? 'never left it' : 'left it ' + r.gone.toFixed(2) + ' s after it was asked for') + (r.ahead ? ' (the agent first)' : '') + ', going ' + r.states.join(' > ') + ' and ending on ' + r.end + ' / ' + r.shows;
+    const whole = (r, id, sp) => r.left != null && r.left >= LEN(id) - (sp || 1) / 60 - 1e-6 && !r.ahead;
+    for (const id of ['stumble', 'found', 'hop']) {
+      for (const [from, sp, under] of [['over', 1, 'working'], ['over', 0.5, 'working'], ['idle', 1, 'idle'], ['idle', 0.5, 'idle']]) {
+        const r = play(id, from, { sp, secs: 30 }); shots.cases++;
+        if (sp === 1) shots.left[id + ' ' + from] = [r.left, r.gone];
+        want(r.asked === id && whole(r, id, sp) && !r.offStep && r.end === under && r.shows === under && r.states.join() === id + ',' + under,
+          id + ' ' + (from === 'over' ? 'over Working' : 'from Idle') + ' at ' + sp + 'x (' + LEN(id).toFixed(2) + ' s) did not play to its end and hand over: asked for, the agent showed ' + r.asked + '; ' + tell(r) + '; the caption was out of step for ' + r.offStep + ' frames');
+      }
+      /* paused for a moment (0.5 s at 1 s into it), then going on */
+      {
+        let from = null;
+        const r = play(id, 'over', { each: (t, r) => { const i = r.av.info(); if (from == null && i.state === id && !i.transition && i.t >= 1) { from = t; r.av.paused = true; } else if (from != null && t >= from + 0.5) r.av.paused = false; } });
+        shots.cases++;
+        want(from != null && whole(r, id) && !r.offStep && r.end === 'working', id + ' paused for 0.5 s at 1 s into it, then going on, was not played to its end: ' + tell(r));
+      }
+      /* paused for good at 1 s into it: the agent waits as long as for a twin going on at full speed from there */
+      {
+        const gone = pause => play(id, 'over', { each: (t, r) => { const i = r.av.info(); if (pause && !r.av.paused && i.state === id && !i.transition && i.t >= 1) r.av.paused = true; } }).gone;
+        const g = gone(true), w = gone(false); shots.cases++;
+        shots.left[id + ' paused'] = [g, w];
+        want(g != null && w != null && Math.abs(g - w) <= 2 / 60 + 1e-6, id + ' paused for good at 1 s into it held the agent ' + (g == null ? 'for good' : g.toFixed(2) + ' s') + ', where a twin going on at full speed held it ' + (w == null ? 'for good' : w.toFixed(2) + ' s'));
+      }
+      /* the urgent statuses cut in at once, at 1 s into it */
+      for (const [c, patch] of [['listening', { conversation: 'listening' }], ['recording', { recording: true }], ['attention', { attention: { label: 'ok?' } }], ['off', { power: 'off' }]]) {
+        let cut = null;
+        const r = play(id, 'over', { secs: 6, each: (t, r) => { const i = r.av.info(); if (!cut && i.state === id && !i.transition && i.t >= 1) { r.ag.update(patch); cut = { agent: r.ag.state, avatar: r.av.info().state }; } } });
+        shots.cases++;
+        want(cut && cut.agent === c && cut.avatar === c && r.left != null && r.left < 1.05, c + ' 1 s into ' + id + ' did not cut in at once: ' + (cut ? 'the agent showed ' + cut.agent + ', the avatar ' + cut.avatar : 'it never came') + '; ' + tell(r));
+      }
+      /* another task waits for it, and so does a finish, asked early or late in it: Complete shows after it for its
+         whole hold (completeHold, which starts once the one-shot has played), then Idle; with a completeHold of 0,
+         until its tick has landed and swelled (SEEN), as at rest */
+      for (const [what, at, kick, states, hold] of [['another task', 0.5, ag => ag.update({ tasks: [{ kind: 'search', label: 's' }] }), id + ',orb-searching'],
+        ['a finish', 0.5, ag => ag.done('z'), id + ',complete,idle'], ['a finish', LEN(id) - 0.6, ag => ag.done('z'), id + ',complete,idle'],
+        ['a finish with a completeHold of 0', 0.5, ag => ag.done('z'), id + ',complete,idle', 0]]) {
+        let asked = false, inC = null, outC = null;
+        const r = play(id, 'over', { secs: 25, hold, each: (t, r) => {
+          const i = r.av.info();
+          if (!asked && i.state === id && !i.transition && i.t >= at) { kick(r.ag); asked = true; }
+          if (inC == null && r.ag.state === 'complete') inC = t; else if (inC != null && outC == null && r.ag.state !== 'complete') outC = t; } });
+        shots.cases++;
+        const held = inC != null && outC != null ? outC - inC : null, fin = what.startsWith('a finish'), need = hold === 0 ? L.SEEN.complete : r.ag.completeHold;
+        want(asked && whole(r, id) && r.states.join() === states && (!fin || held != null && held >= need - 1 / 60),
+          what + ' ' + at.toFixed(2) + ' s into ' + id + ' did not wait for it' + (fin ? ' and show Complete for its whole hold (it showed ' + (held == null ? 'never, or for good' : held.toFixed(2) + ' s') + ')' : '') + ': ' + tell(r));
+      }
+    }
+    /* asked for again 1 s into it: it plays once, and the agent leaves it with the avatar (the second failure takes
+       the last task off) */
+    for (const [id, again, end] of [['stumble', ag => ag.failed('b'), 'idle'], ['hop', ag => ag.hop('reminder'), 'working'], ['found', ag => { ag.update({ reach: 'lost' }); ag.update({ reach: null }); }, 'working']]) {
+      let asked = false, starts = 0, last = null;
+      const r = play(id, 'over', { each: (t, r) => {
+        const i = r.av.info();
+        if (i.state === id && !i.transition) { if (last != null && i.t < last - 1e-9) starts++; last = i.t; }
+        if (!asked && i.state === id && !i.transition && i.t >= 1) { again(r.ag); asked = true; } } });
+      shots.cases++;
+      want(asked && !starts && whole(r, id) && r.states.join() === id + ',' + end, id + ' asked for again 1 s into it did not play once: it began again ' + starts + ' times; ' + tell(r));
+    }
+    /* the power going off clears them, and failed() and hop() are ignored while it is off; Turn on sped up so that
+       a timer left running would outlast it */
+    const on = A.byId('on'), sped = on.tuned ? on.tuned.speed : 1, onLen = on.len;
+    try {
+      A.tune(on, { speed: 8 });
+      for (const [id, kick] of [['stumble', ag => ag.failed()], ['found', ag => { ag.update({ reach: 'lost' }); ag.update({ reach: null }); }], ['hop', ag => ag.hop('summary')]]) {
+        const ag = L.createAgent({ status: Object.assign({}, CLEAN) }); step(ag, 1);
+        kick(ag); const asked = ag.state; step(ag, 0.2); ag.update({ power: 'off' }); step(ag, 0.1); ag.update({ power: 'on' });
+        const seen = []; for (let i = 0; i < Math.round((on.len + 1.5) * 60); i++) { ag.tick(1 / 60); if (ag.state !== seen[seen.length - 1]) seen.push(ag.state); }
+        shots.cases++;
+        want(0.3 + on.len < LEN(id) - 0.3 && asked === id && seen.join() === 'on,idle', 'a power cycle 0.2 s into ' + id + ' did not clear it: asked for, it showed ' + asked + '; after it the agent went ' + seen.join(' > '));
+      }
+      for (const [what, kick] of [['failed()', ag => ag.failed('a')], ['hop()', ag => ag.hop('acknowledged')]]) {
+        const ag = L.createAgent({ status: Object.assign({}, CLEAN, { tasks: [{ kind: 'act', label: 'a' }] }) }); step(ag, 1);
+        ag.update({ power: 'off' }); step(ag, 0.5); kick(ag); const off = ag.state, tasks = ag.status.tasks.length;
+        step(ag, 0.1); ag.update({ power: 'on' });
+        const seen = []; for (let i = 0; i < Math.round((on.len + 1.5) * 60); i++) { ag.tick(1 / 60); if (ag.state !== seen[seen.length - 1]) seen.push(ag.state); }
+        shots.cases++;
+        want(off === 'off' && tasks === 1 && seen.join() === 'on,working', what + ' while the power was off was not ignored: the agent showed ' + off + ' with ' + tasks + ' tasks, then went ' + seen.join(' > '));
+      }
+    } finally { A.tune(on, { speed: sped }); }
+    want(on.len === onLen, 'Turn on was not put back as it was: ' + on.len + ' s, not ' + onLen + ' s');
+    /* done() while the power is off still takes its task off; the finish it asks for runs out behind Turn on (7.68 s),
+       unless completeHold outlasts it (9 s here: Complete shows after Turn on for what is left of its hold) */
+    for (const [hold, after] of [[3.2, 'on,idle'], [9, 'on,complete,idle']]) {
+      const ag = L.createAgent({ status: Object.assign({}, CLEAN, { tasks: [{ kind: 'act', label: 'a' }] }), completeHold: hold }); step(ag, 1);
+      ag.update({ power: 'off' }); step(ag, 0.5); ag.done('a'); const off = ag.state, tasks = ag.status.tasks.length;
+      step(ag, 0.1); ag.update({ power: 'on' });
+      const seen = []; for (let i = 0; i < Math.round((on.len + 4) * 60); i++) { ag.tick(1 / 60); if (ag.state !== seen[seen.length - 1]) seen.push(ag.state); }
+      want(off === 'off' && tasks === 0 && seen.join() === after, 'done() while the power was off (completeHold ' + hold + ' s): the agent showed ' + off + ' with ' + tasks + ' tasks, then went ' + seen.join(' > ') + ', not ' + after.split(',').join(' > '));
+    }
+    /* with no avatar, each is held for its length, then the debounce */
+    for (const id of ['stumble', 'found', 'hop']) {
+      const ag = L.createAgent({ status: Object.assign({}, CLEAN, KICK[id].idle) }); step(ag, 2);
+      KICK[id].kick(ag); const s0 = ag.state; let t = 0; while (ag.state === id && t < 20) { ag.tick(1 / 60); t += 1 / 60; }
+      shots.plain[id] = t; shots.cases++;
+      want(s0 === id && Math.abs(t - LEN(id) - ag.debounce) <= 2 / 60 + 1e-6, 'with no avatar, ' + id + ' showed ' + (s0 === id ? 'for ' + t.toFixed(2) + ' s, not its ' + LEN(id).toFixed(2) + ' s and the debounce' : 'not at all (' + s0 + ')'));
+    }
+    /* with no avatar, a finish asked 0.3 s into each still shows Complete after it (after minDwell), a completeHold of
+       0 too */
+    for (const id of ['stumble', 'found', 'hop']) for (const hold of [3.2, 0]) {
+      const ag = L.createAgent({ status: Object.assign({}, CLEAN, KICK[id].idle), completeHold: hold }); step(ag, 2);
+      KICK[id].kick(ag); step(ag, 0.3); ag.done('z');
+      const seen = [ag.state]; for (let i = 0; i < 12 * 60; i++) { ag.tick(1 / 60); if (ag.state !== seen[seen.length - 1]) seen.push(ag.state); }
+      shots.cases++;
+      want(seen.join() === id + ',complete,idle', 'with no avatar, a finish 0.3 s into ' + id + ' (completeHold ' + hold + ' s) went ' + seen.join(' > ') + ', not ' + id + ' > complete > idle');
+    }
+  }
+  /* Found and a new loss: a loss 1 s into Found's picture cancels it, and the agent goes back to Adrift without
+     waiting for its picture (after the debounce, or minDwell from Found's start); a loss shorter than the debounce leaves
+     it playing to its end. A reach that flickers (lost and back every 0.1 s for 2.5 s) shows Found once, and the
+     avatar ends in step with the agent, on Idle or Adrift as the reach ends */
+  const reach = {};
+  {
+    const LEN = A.byId('found').len;
+    const run = (each, secs) => {
+      const ag = L.createAgent({ status: Object.assign({}, CLEAN, { reach: 'lost' }) }), av = L.createAvatar({ agent: ag });
+      for (let i = 0; i < 240; i++) av.tick(1 / 60);
+      const r = { ag, av, left: null, changes: [], founds: 0, back: null };
+      let last = av.info().state;
+      for (let i = 0; i < secs * 60; i++) {
+        const was = av.info(); each(i / 60, r, was); av.tick(1 / 60); const now = av.info();
+        if (now.state !== last) { r.changes.push(now.state + ' ' + ((i + 1) / 60).toFixed(2)); if (now.state === 'found') r.founds++; last = now.state; }
+        if (r.left == null && was.state === 'found' && !was.transition && now.state !== 'found') r.left = was.t;
+      }
+      r.end = ag.state; r.shows = av.info().state; av.detach();
+      return r;
+    };
+    {
+      let lostAt = null;
+      const r = run((t, r, i) => {
+        if (t === 0) r.ag.update({ reach: null });
+        if (lostAt == null && i.state === 'found' && !i.transition && i.t >= 1) { r.ag.update({ reach: 'lost' }); lostAt = t; }
+        if (lostAt != null && r.back == null && r.ag.state === 'adrift') r.back = t - lostAt;
+      }, 8);
+      reach.cancel = [r.left, r.back];
+      want(lostAt != null && r.left != null && r.left < 1.5 && r.back != null && r.back <= r.ag.debounce + 2 / 60 + 1e-6 && r.end === 'adrift' && r.shows === 'adrift',
+        'a new loss 1 s into Found did not cancel it: ' + (r.left == null ? 'Found was never left' : 'Found was left at ' + r.left.toFixed(2) + ' s of ' + LEN.toFixed(2)) + ', the agent went back to Adrift ' + (r.back == null ? 'never' : r.back.toFixed(2) + ' s after the loss') + ', ending on ' + r.end + ' / ' + r.shows);
+    }
+    {
+      let at = null;
+      const r = run((t, r, i) => {
+        if (t === 0) r.ag.update({ reach: null });
+        if (at == null && i.state === 'found' && !i.transition && i.t >= 1) { r.ag.update({ reach: 'lost' }); at = t; }
+        if (at != null && Math.abs(t - at - 0.1) < 1 / 120) r.ag.update({ reach: null });
+      }, 10);
+      want(r.left != null && r.left >= LEN - 1 / 60 - 1e-6 && r.founds === 1 && r.end === 'idle' && r.shows === 'idle', 'lost for 0.1 s 1 s into Found, it did not play on to its end: ' + (r.left == null ? 'never left' : 'left at ' + r.left.toFixed(2) + ' s') + ', the avatar went ' + r.changes.join(' > ') + ', ending on ' + r.end + ' / ' + r.shows);
+    }
+    for (const [endsLost, end] of [[false, 'idle'], [true, 'adrift']]) {
+      const r = run((t, r) => { const k = Math.round(t * 10); if (Math.abs(t - k / 10) < 1 / 120 && k >= 1 && k <= 25) r.ag.update({ reach: (25 - k) % 2 === 0 === endsLost ? 'lost' : null }); }, 12);
+      reach[end] = r.changes.join(' > ');
+      want(r.founds === 1 && r.changes.length === 2 && r.end === end && r.shows === end, 'a reach that flickered every 0.1 s for 2.5 s, ending ' + (endsLost ? 'lost' : 'back') + ', made the avatar go ' + r.changes.join(' > ') + ', ending on ' + r.end + ' / ' + r.shows);
+    }
+  }
+  /* Pending's count: the pips show it (1-5; 7 shows 5, and the line says 7). A count that changes while the pips show
+     (3, 5 and 7 s into Pending) waits for the dot between loops: the drops move frame for frame as with no change until
+     then, none by more than 0.05 of the frame in a frame, and the next loop shows the new count. One changed while the
+     avatar changes into Pending shows from its first loop */
+  const pend = {};
+  {
+    const P = A.byId('pending'), C = L.CAPTIONS.zh, LOOP = P.len;
+    const places = c => new Set(L.marksAt(P, c).main.map(m => m.d[I.X].toFixed(3) + ',' + m.d[I.Y].toFixed(3))).size;
+    for (const n of [1, 2, 3, 4, 5, 7]) {
+      const ag = L.createAgent({ status: Object.assign({}, CLEAN, { pending: n }) }); step(ag, 0.5);
+      want(ag.state === 'pending' && P.params.count === Math.min(n, 5) && places(5) === Math.min(n, 5) && ag.caption === C.pending.replace('{p}', n),
+        'pending: ' + n + ' showed ' + ag.state + ' with ' + P.params.count + ' pips (' + places(5) + ' places 5 s into it), saying ' + ag.caption);
+    }
+    const film = (secs, kickAt, kick, count) => {
+      const ag = L.createAgent({ status: Object.assign({}, CLEAN, { pending: count || 3 }) }), av = L.createAvatar({ agent: ag }), out = [];
+      let kicked = false, worst = 0, prev = new Map();
+      for (let i = 0; i < secs * 60; i++) {
+        const s = av.info();
+        if (kick && !kicked && s.state === 'pending' && !s.transition && s.t >= kickAt) { kick(ag); kicked = true; }
+        av.tick(1 / 60);
+        const ds = av.debug().filter(d => d.kind === 'main'), now = new Map(ds.map(d => [d.id, d.cur]));
+        for (const [k, q] of now) { const p = prev.get(k); if (p) worst = Math.max(worst, Math.hypot(q[I.X] - p[I.X], q[I.Y] - p[I.Y])); }
+        prev = now;
+        out.push({ c: av.info().t, ds: ds.map(d => d.cur.join()).join(';'), count: P.params.count });
+      }
+      av.detach();
+      return { out, worst };
+    };
+    for (const to of [4, 5]) {
+      const ref = film(24, 0, null, to).worst;
+      for (const kickAt of [3, 5, 7]) {
+        const plain = film(24, 0, null, 3), got = film(24, kickAt, ag => ag.update({ pending: to }));
+        const k = got.out.findIndex((f, j) => f.ds !== plain.out[j].ds), c = k >= 0 ? got.out[k].c : null;
+        const next = got.out.find(f => f.c >= LOOP + 1e-6), mid = got.out.find(f => f.c >= LOOP + 5);
+        pend[to + ' at ' + kickAt] = [c, got.worst];
+        want(k >= 0 && c >= LOOP - 0.25 - 1e-6 && next && next.count === to && mid && L.marksAt(P, mid.c).main.length && got.worst <= Math.max(plain.worst, ref) + 1e-9 && got.worst < JUMP,
+          'pending: ' + to + ' sent ' + kickAt + ' s into Pending (3 pips): the drops moved as with no change until ' + (c == null ? 'the end' : c.toFixed(2) + ' s into it') + ', the next loop showed ' + (next ? next.count : '?') +
+          ' pips, and the fastest drop moved ' + got.worst.toFixed(3) + ' of the frame in a frame (' + Math.max(plain.worst, ref).toFixed(3) + ' with no change)');
+      }
+    }
+    {
+      const ag = L.createAgent({ status: Object.assign({}, CLEAN) }), av = L.createAvatar({ agent: ag });
+      for (let i = 0; i < 120; i++) av.tick(1 / 60);
+      ag.update({ pending: 2 }); let sent = false, worst = 0, prev = new Map(), first = null;
+      for (let i = 0; i < 6 * 60; i++) {
+        const s = av.info();
+        if (!sent && s.state === 'pending' && s.transition) { ag.update({ pending: 4 }); sent = true; }
+        av.tick(1 / 60);
+        const now = new Map(av.debug().filter(d => d.kind === 'main').map(d => [d.id, d.cur]));
+        for (const [k, q] of now) { const p = prev.get(k); if (p) worst = Math.max(worst, Math.hypot(q[I.X] - p[I.X], q[I.Y] - p[I.Y])); }
+        prev = now;
+        const j = av.info(); if (first == null && j.state === 'pending' && !j.transition && j.t >= 4) first = P.params.count;
+      }
+      pend.during = worst; av.detach();
+      want(sent && first === 4 && worst < JUMP, 'pending: 4 sent as the avatar changed into Pending (with 2): its first loop showed ' + first + ' pips, and the fastest drop moved ' + worst.toFixed(3) + ' of the frame in a frame');
+    }
+  }
+  /* the lines: the app's words, in zh and en. A label follows the state's own words, or other words where the line
+     alone ends otherwise (Working, Complete, Transcribing); en says one thing and one task; Hop's line is the
+     reaction's, keeping the line that was showing for any other kind; the privacy light's line is Idle's alone. No
+     straight apostrophe in en and no ～ or zZ in zh (the app's copy check) */
+  const lineCases = [];
+  {
+    const line = (lang, patch, then) => { const ag = L.createAgent({ lang, status: Object.assign({}, CLEAN, patch) }); step(ag, 1.2); if (then) { then(ag); step(ag, 0.1); } return ag.caption; };
+    const T = (k, s) => ({ tasks: s.map((x, i) => Object.assign({ kind: k[i] || k[0] }, x == null ? {} : { label: x })) });
+    for (const [lang, patch, then, want_] of [
+      ['zh', { power: 'off' }, ag => ag.update({ power: 'on' }), '你好，我来了'], ['en', { power: 'off' }, ag => ag.update({ power: 'on' }), 'Hello, I’m here'],
+      ['zh', {}, null, '我在这儿，有事叫我'], ['en', {}, null, 'Right here if you need me'],
+      ['zh', { offline: true }, null, '仅本地 · 不会发给云端模型'], ['en', { offline: true }, null, 'Only Local · nothing is sent to cloud models'],
+      ['zh', { offline: true, night: true }, null, '睡着了…'], ['en', { offline: true, pending: 2 }, null, '2 things waiting on you'],
+      ['zh', { conversation: 'listening' }, null, '竖起耳朵听着'], ['en', { conversation: 'listening' }, null, 'All ears'],
+      ['zh', { recording: true }, null, '正在录音 00:01'], ['en', { recording: { label: 'b' } }, null, 'Recording: b · 00:01'],
+      ['zh', { conversation: 'speaking' }, null, '正在回答…'], ['en', { conversation: 'thinking' }, null, 'Thinking…'],
+      ['zh', T(['act'], [null]), null, '正在埋头干活…'], ['zh', T(['act'], ['b']), null, '正在做：b'], ['en', T(['act'], [null]), null, 'On it…'], ['en', T(['act'], ['b']), null, 'Working on: b'],
+      ['zh', {}, ag => ag.done(), '做完一个！'], ['zh', {}, ag => ag.done('b'), '做完了：b'], ['en', {}, ag => ag.done(), 'One done!'], ['en', {}, ag => ag.done('b'), 'Done: b'],
+      ['zh', { attention: { label: 'b' } }, null, '等你点个头：b'], ['en', { attention: true }, null, 'Waiting for your nod'],
+      ['zh', { power: 'off' }, null, '再见'], ['en', { power: 'off' }, null, 'Goodbye'],
+      ['zh', T(['search', 'act'], ['a', 'b']), null, '正盯着 2 个任务：a · b'], ['en', T(['search', 'act'], [null, null]), null, 'Keeping an eye on 2 tasks'],
+      ['zh', T(['search'], ['b']), null, '正在搜索：b'], ['en', T(['search'], [null]), null, 'Searching'],
+      ['zh', T(['transcribe'], [null]), null, '正在转写…'], ['zh', T(['transcribe'], ['b']), null, '正在转写：b'], ['en', T(['transcribe'], ['b']), null, 'Transcribing: b'],
+      ['zh', T(['long'], [null]), null, '正在一步步做'], ['en', T(['long'], ['b']), null, 'Working step by step: b'],
+      ['zh', T(['remember'], ['b']), null, '正在记下来：b'], ['en', T(['remember'], [null]), null, 'Remembering'],
+      ['zh', { pending: 1 }, null, '有 1 件事等你'], ['en', { pending: 1 }, null, '1 thing waiting on you'], ['en', { pending: 7 }, null, '7 things waiting on you'],
+      ['zh', { night: true }, null, '睡着了…'], ['en', { night: true }, null, 'Dozing…'],
+      ['zh', { reach: 'lost' }, null, '无法连接盒子'], ['en', { reach: 'lost' }, null, 'Can’t reach the box'],
+      ['zh', { reach: 'lost' }, ag => ag.update({ reach: null }), '又连上了！'], ['en', { reach: 'lost' }, ag => ag.update({ reach: null }), 'Back online!'],
+      ['zh', T(['act'], ['b']), ag => ag.failed('b'), '有个任务失败了'], ['en', {}, ag => ag.failed(), 'A task failed'],
+      ['zh', {}, ag => ag.hop('acknowledged'), '收到！'], ['en', {}, ag => ag.hop('acknowledged'), 'Got it!'], ['zh', {}, ag => ag.hop('reminder'), '叮！'], ['en', {}, ag => ag.hop('reminder'), 'Ding!'],
+      ['zh', {}, ag => ag.hop('reconnected'), '又连上了！'], ['en', {}, ag => ag.hop('reconnected'), 'Back online!'],
+      ['en', { pending: 2 }, ag => ag.hop('summary'), '2 things waiting on you'], ['zh', { night: true }, ag => ag.hop('replied'), '睡着了…'],
+      ['zh', T(['schedule'], ['b']), null, '正在添加触发器：b'], ['en', T(['schedule'], [null]), null, 'Adding a trigger']]) {
+      const got = line(lang, patch, then); lineCases.push(got);
+      want(got === want_, lang + ' ' + JSON.stringify(patch) + (then ? ' then ' + String(then).replace(/^ag => /, '') : '') + ' said ' + got + ', not ' + want_);
+    }
+    const flat = o => Object.values(o).flatMap(v => typeof v === 'string' ? [v] : flat(v));
+    const bad = flat(L.CAPTIONS.en).filter(x => x.includes("'")).concat(flat(L.CAPTIONS.zh).filter(x => /～|zZ/.test(x)));
+    want(!bad.length, 'lines the app\'s copy check would stop: ' + bad.join(', '));
+  }
+  {
+    const f2 = x => x == null ? '?' : x.toFixed(2), L3 = k => (shots.left[k] || []).map(f2).join(' and ');
+    console.log('  ' + 'Stumble, Found and Hop play to their end (' + shots.cases + ' cases): over Working at 1x the avatar leaves them at ' + ['stumble', 'found', 'hop'].map(id => f2((shots.left[id + ' over'] || [])[0])).join(', ') + ' s');
+    console.log('  ' + 'and the agent ' + ['stumble', 'found', 'hop'].map(id => f2((shots.left[id + ' over'] || [])[1])).join(', ') + ' s after they were asked for (paused for good at 1 s, ' + ['stumble', 'found', 'hop'].map(id => L3(id + ' paused')).join(', ') + ' s, as a twin at full');
+    console.log('  ' + 'speed); with no avatar they hold ' + ['stumble', 'found', 'hop'].map(id => f2(shots.plain[id])).join(', ') + ' s. A new loss 1 s into Found sends the agent back to Adrift ' + f2(reach.cancel && reach.cancel[1]) + ' s later;');
+    console.log('  ' + 'a reach that flickers for 2.5 s shows Found once (' + reach.idle + '; ' + reach.adrift + ')');
+    console.log('  ' + 'Pending shows 1-5 pips (7 shows 5); a count sent 3, 5 or 7 s into it leaves the drops as they were until ' + f2((pend['4 at 3'] || [])[0]) + ' s into it (the next');
+    console.log('  ' + 'loop), the fastest moving ' + Math.max(...Object.keys(pend).filter(k => k !== 'during').map(k => pend[k][1])).toFixed(3) + ' of the frame in a frame (' + (pend.during == null ? '?' : pend.during.toFixed(3)) + ' sent as Pending begins); ' + lineCases.length + ' lines in zh and en say the app\'s words');
+  }
   const s2 = x => x == null ? '?' : x.toFixed(2);
   if (failed) console.log('  see above');
   else {
-    console.log('  ' + 'each of the 15 states stands for one status, in the order of priority (starting up over a recording); Idle came');
+    console.log('  ' + 'each of the 22 states stands for one status, in the order of priority (starting up over a recording, and the seven');
+    console.log('  ' + 'added in the README\'s order); Pending, Night and Adrift came ' + (rule.rest || []).map(s2).join(', ') + ' s after a long conversation and at once after Turn on; Idle came');
     console.log('  ' + s2(rule.idleLong) + ' s after a long conversation and ' + s2(rule.idleShort) + ' s after one 0.1 s long, a task ' + s2(rule.taskFirst) + ' s after Idle and ' + s2(rule.taskNext) + ' s after');
     console.log('  ' + 'another that showed 0.1 s, and at once after a conversation, an approval or a recording; a power cycle drops a finish,');
     console.log('  ' + 'done() takes the oldest task for a label it does not know, and a second finish says its own; the offline line, one');

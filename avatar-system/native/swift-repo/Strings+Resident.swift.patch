@@ -1,0 +1,22 @@
+--- a/AgentComputer/Core/Strings+Resident.swift
++++ b/AgentComputer/Core/Strings+Resident.swift
+@@ -112,6 +112,19 @@
+         }
+         static let avatarListening = LocalizedStringResource("resident.avatar.listening", defaultValue: "All ears")
+         static let avatarWaiting = LocalizedStringResource("resident.avatar.waiting", defaultValue: "Waiting for your nod")
++        // 个人助理头像状态行新加的 key（SPEC-031 §29），由 AvatarLine 按页面报的状态取用。
++        static let avatarOn = LocalizedStringResource("resident.avatar.on", defaultValue: "Hello, I’m here", comment: "Personal agent status line while the avatar starts up")
++        static let avatarOff = LocalizedStringResource("resident.avatar.off", defaultValue: "Goodbye", comment: "Personal agent status line while the avatar shuts down")
++        static let avatarLocalOnly = LocalizedStringResource("resident.avatar.localOnly", defaultValue: "Only Local · nothing is sent to cloud models", comment: "Personal agent status line at rest while Only Local is on")
++        static func avatarRecording(_ clock: String) -> LocalizedStringResource {
++            LocalizedStringResource("resident.avatar.recording", defaultValue: "Recording \(clock)", comment: "Personal agent status line while recording; the argument is the elapsed time, such as 03:12")
++        }
++        static let avatarSpeaking = LocalizedStringResource("resident.avatar.speaking", defaultValue: "Answering…", comment: "Personal agent status line while it writes its reply")
++        static let avatarSearching = LocalizedStringResource("resident.avatar.searching", defaultValue: "Searching", comment: "Personal agent status line while it searches")
++        static let avatarTranscribing = LocalizedStringResource("resident.avatar.transcribing", defaultValue: "Transcribing…", comment: "Personal agent status line while it transcribes a recording")
++        static let avatarLongTask = LocalizedStringResource("resident.avatar.longTask", defaultValue: "Working step by step", comment: "Personal agent status line while a long-horizon task runs")
++        static let avatarRemembering = LocalizedStringResource("resident.avatar.remembering", defaultValue: "Remembering", comment: "Personal agent status line while it writes to its memory")
++        static let avatarScheduling = LocalizedStringResource("resident.avatar.scheduling", defaultValue: "Adding a trigger", comment: "Personal agent status line while it adds a trigger")
+         static func recordSchedule(_ title: String) -> LocalizedStringResource {
+             LocalizedStringResource("resident.record.schedule", defaultValue: "Trigger added: \(title)", comment: "Personal agent conversation: line after the steward created a trigger")
+         }
