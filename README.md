@@ -5,8 +5,9 @@ self-contained HTML page: open it in Chrome, Edge or Safari, no build step and n
 
 | Page | What it is for |
 |---|---|
-| `index.html` | **Motion Lab.** Each of the ten approved states as a short, editable JavaScript snippet with a live preview and a collapsible code panel. It carries its own copy of the engine from before Recording became the ring of ticks, so its Recording is still the Microphone. |
-| `states.html` | **Avatar States.** Twenty selected states, including Recording v2 and Recording v3, with support for more imported motions, transitions between states, the screen gradient, a Controls panel, motion import, and every export (Lottie, MP4, MOV, PNG, spec, web runtime). |
+| `index.html` | **Current editor entry.** Opens `states.html` with Recording v3 selected. A `?state=recording-v4` link selects v4 instead. |
+| `motion-lab.html` | **Motion Lab.** Each of the ten approved states as a short, editable JavaScript snippet with a live preview and a collapsible code panel. It carries its own copy of the engine from before Recording became the ring of ticks, so its Recording is still the Microphone. |
+| `states.html` | **Avatar States.** Twenty-one selected states, including Recording v2, v3 and v4, with support for more imported motions, transitions between states, the screen gradient, a Controls panel, motion import, and every export (Lottie, MP4, MOV, PNG, spec, web runtime). |
 | `avatar-system/index.html` | **Liquid avatar system.** One avatar for the device's front display and the app (sidebar icon, companion over the chat, status chip), driven by system status. Its twenty-two states each stand for one status of the system, and every change of state flows like a liquid. See [`avatar-system/README.md`](avatar-system/README.md). |
 
 Avatar States and the liquid avatar run the same motion engine and avatar runtime (the avatar's
@@ -15,9 +16,9 @@ runtime were originally designed by [HOW+HOW](https://how.studio).
 
 ## Avatar States (`states.html`)
 
-- **States** on the left: twenty selected states, keeping their original numbers. **05 Speaking**, **16 Pending**,
+- **States** on the left: twenty-one selected states, keeping their original numbers. **05 Speaking**, **16 Pending**,
   **18 Adrift** and **21 Hop** are removed from the studio list and all studio exports. **23 Recording v2** and
-  **24 Recording v3** follow the remaining system states. The native liquid system keeps its 22-state contract.
+  **24 Recording v3** and **25 Recording v4, waveform** follow the remaining system states. The native liquid system keeps its 22-state contract.
 - **Stage** in the middle: icon, gradient, offline, pause, invert, and a live microphone for states that listen.
 - **Controls** on the right (fold it away with the arrow). Speed and size work on every state. Each of
   the ten core states has its own fine controls (Working's pieces and tilt, Listening's swell, Recording's
@@ -25,7 +26,7 @@ runtime were originally designed by [HOW+HOW](https://how.studio).
   **Reset to approved** brings it back exactly. A state added from a motion shows that motion's parameters and its gradient.
   The **Code** tab shows the source behind the state; an imported source can be edited there and applied.
 - **Import motion** reads motion source (paste, choose or drop a `.js` or `.html` file) and turns each
-  motion into a state. It also reads Motion Lab snippets from `index.html`, so a state tuned there can be
+  motion into a state. It also reads Motion Lab snippets from `motion-lab.html`, so a state tuned there can be
   brought across.
 - **Export** writes Lottie, MP4, MOV with alpha, PNG frames, the developer spec and the web runtime.
 - Settings are remembered in the browser. **Save tool with these states** (in Import) writes a copy of the
@@ -62,6 +63,19 @@ Front marks are rounder and fuller; back marks become soft squares. There are no
 inner decorations. The full loop is 10.57 seconds. Controls adjust Mark size, Voice wave, Ring tilt,
 Depth and Soft squares, plus overall Speed and Size. Live microphone input is optional.
 Source: [`motions/recording-v3.js`](motions/recording-v3.js).
+
+### Recording v4: Pending movement, recording waveform
+
+Select **25 Recording v4, waveform** for an extension of 16 Pending: the opening dot becomes a ring
+of ten marks, then the marks gather in pairs into five upright waveform bars. Their heights respond
+to voice, with softer bars at the sides. They separate back into the ring and gather home for a
+10.57-second loop. Controls adjust Mark size, Voice response and Bar spacing. No live microphone
+is requested until you enable it; otherwise the animation uses the engine’s simulated voice.
+Source: [`motions/recording-v4.js`](motions/recording-v4.js).
+
+Direct links select a state after the page restores saved motions:
+[`states.html?state=recording-v3`](states.html?state=recording-v3) and
+[`states.html?state=recording-v4`](states.html?state=recording-v4).
 
 ### The orb states
 

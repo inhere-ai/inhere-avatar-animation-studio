@@ -39,7 +39,7 @@ In short:
 SHA-256 of the files this round builds:
 
 - `avatar-system/liquid-avatar.js` (2,076 lines): `5ca8f45417dbfcb2484bc4e50d1408e438afba093d45eac6bd11f2840df1a2da`
-- `avatar-system/states-runtime.js` (1,942 lines): `d2299f5592ff192d07bd5900d633a46064b558f87dac61d5e7fc340cdc84cb75`
+- `avatar-system/states-runtime.js` (1,942 lines): `9f1a4a11dd0134ae32d2440b7dcbdf7211f9fe70df74cd0ab2bbd1f05babee45`
 - `avatar-system/native/host.html` (250 lines): `0cccf72d52e6480cbd52573af9acd042fc55c7b70da955340fe966ae2ebbca21`
 
 **2026-12-16 control update.** Recording’s center-dot size now allows 0 (hidden); its default remains 1. This control-only update did not change runtime line numbers. The Node check again ended with "all good" and the browser equivalence check passed all 22 states. Native host proofs and Swift typechecks were not rerun for this update.
@@ -51,6 +51,8 @@ SHA-256 of the files this round builds:
 **2026-12-16 Recording v2, single ring (current).** The owner requested one ring only. `recording-v2` now draws exactly twelve ticks on the original circular radius, with no center mark, inner marks or orbit paths, in a 20.4-second loop. Tick size retains a subtle voice pulse. Runtime line numbers were unchanged. Node checks ended with "all good"; browser equivalence passed all 22 system states. A 1,225-frame check confirmed twelve marks on one radius throughout; reference geometry, synthetic microphone response and Lottie generation passed. Native proofs, Swift typechecks and a physical microphone session were not rerun.
 
 **2026-12-16 studio selection and Recording v3.** The studio removes Speaking (05), Pending (16), Adrift (18) and Hop (21) from its list and exports, preserving the other numbers. Recording v3 (24) is an additional single liquid ring with the Orb-style peel, gentle tilt, depth and a travelling voice wave (10.57 s). The studio exposes and exports 20 states; the native system still selects its original 22 mapped states. The generated runtime hash above includes v3, with runtime line numbers unchanged. Node checks ended with "all good" and browser equivalence passed all 22 system states. V3 frame/parameter, loop, synthetic microphone and Lottie checks passed; selection/spec/runtime export checks verified the four exclusions, 20-state count and stable numbers after save/restore. Native proofs, Swift typechecks and a physical microphone session were not rerun.
+
+**2026-12-16 editor entry and Recording v4.** The root entry now opens the current editor with Recording v3 selected; the original ten-state Motion Lab is preserved at `motion-lab.html`. State query links select a variant after saved motions are restored. Recording v4 (25) extends Pending’s dot-to-ring gathering into five voice-responsive waveform bars (10.57 s). The studio now exposes and exports 21 states; the native system retains its 22 mapped states. The runtime hash above includes v4 and line numbers are unchanged. Node checks ended with "all good" and browser equivalence passed all 22 system states. V4 frame/parameter, loop, synthetic microphone, Lottie, export and save/restore checks passed. Browser checks confirmed the root entry selects v3 and the direct v4 link selects v4. Native proofs, Swift typechecks and a physical microphone session were not rerun.
 
 **Where the numbers come from.** The proofs ran on one Mac (Apple M1 Max, macOS 26.5.2, Xcode 26.5, Swift
 6.3.2). Their harnesses are not in this repo; their results are recorded here and tagged:

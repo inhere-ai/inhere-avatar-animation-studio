@@ -30,7 +30,7 @@ depth) and the seven states added since, and its Solving still stands for arrang
 own day (▶ 播放一天, 153.3 s) now passes through all twenty-two. `../demo/Recording_vs_Figma.png` sets the new
 Recording beside the Figma render.
 
-The generated runtime also carries the studio’s `recording-v2` and `recording-v3` experiments. The liquid
+The generated runtime also carries the studio’s `recording-v2`, `recording-v3` and `recording-v4` experiments. The liquid
 system selects only its twenty-two mapped states. The studio omits Speaking, Pending, Adrift and Hop from
 its list and exports; these UI choices do not change the system’s status contract.
 
