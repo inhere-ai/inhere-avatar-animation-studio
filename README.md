@@ -44,14 +44,19 @@ where the ticks are changing.
 The Microphone it replaces stays in the engine as motion 06F: add it in **Import motion** to compare. It
 keeps its own controls and the pace it had as Recording.
 
-### Recording v2: dot → ring → three squares
+### Recording v2: Working orbits + Recording ticks
 
-Select **23 Recording v2** for the supplied Pending motion’s opening: one dot peels into a ring of ten,
-then neighbouring marks gather clockwise into three soft squares in a triangle. The squares pulse gently
-in sequence, separate into the ring, and return to the dot for a seamless 9.87-second loop. The layout is
-fixed at three squares; Controls adjust Dot size, Speed and Size. Its code is in
-[`motions/recording-v2.js`](motions/recording-v2.js), and it supports the studio’s normal exports.
-This is an additional studio variant; the system’s Recording status continues to use the ring of ticks.
+Select **23 Recording v2** to combine **11 Working, orbits** with **04 Recording**. Twelve ticks travel
+on Working’s three tilted planes (four per orbit), while Recording’s original size, corner and turn easing
+fills them into soft squares and empties them again over 20.4 seconds. The Orb peel opens and closes the
+figure through one dot, making the full loop 22.33 seconds. Tick sizes respond subtly to voice; the
+optional center dot follows voice too and starts hidden.
+
+Controls adjust Orbit pace, Tick size, Depth, Orbit paths, Center dot size (0 hides it), and Swell with the
+voice, as well as overall Speed and Size. Enable the microphone to use live audio; otherwise the original
+simulated voice drives it. Source: [`motions/recording-v2.js`](motions/recording-v2.js). It supports the
+studio’s normal exports. This replaces the earlier three-square Recording v2 experiment; the system’s
+Recording status continues to use the original ring of ticks.
 
 ### The orb states
 

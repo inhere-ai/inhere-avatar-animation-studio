@@ -1,64 +1,94 @@
-/* Recording v2: dot → ring → three squares.
-   Adapted from the supplied Pending motion, with its original opening, clockwise gathering,
-   gentle sequential pulses, and return through the ring to the dot. The three-square layout
-   is fixed; Dot size, Speed and Size remain adjustable in the studio. This is a separate studio
-   variant, not a replacement for the system Recording status. */
+/* Recording v2: Working's three tilted orbits + Recording's filling ticks.
+   The twelve ticks are split four per orbit, retaining Working's three planes and depth.
+   Recording supplies the exact 20.4-second tick cycle, corner easing, size overshoot,
+   quarter turns and voice follower. The optional center dot defaults to hidden.
+   The Orb opening and closing peel through one dot; every mark keeps its frame index.
+   Orbit geometry adapted from motions/orb-states.js (thinking-orbs by Jakub Antalik).
+   thinking-orbs is MIT licensed: Copyright (c) 2026 Jakub Antalik. Permission is hereby granted, free of
+   charge, to any person obtaining a copy of this software and associated documentation files (the "Software"),
+   to deal in the Software without restriction, including without limitation the rights to use, copy, modify,
+   merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+   Software is furnished to do so, subject to the following conditions: The above copyright notice and this
+   permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS
+   PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+   WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+   CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+   DEALINGS IN THE SOFTWARE. */
 (function () {
-  const TURN = Math.PI * 2, RAD = G.RING, TEN = 10, STEP = TURN / TEN;
-  const HOME = 0.12, OPEN = 0.62, CLOSE = 0.5, SWEEP = 0.02, TAIL = 0.25;
+  const TURN = Math.PI * 2, HOME = 0.12, OPEN = 0.62, CLOSE = 0.5, SWEEP = 0.02, TAIL = 0.25;
+  const N = 12, RUN = 20.4, OPEN_END = OPEN + (N - 1) * SWEEP;
+  const SHUT = OPEN_END + RUN, SPAN = SHUT + CLOSE + (N - 1) * SWEEP;
+  const ORBITS = [
+    { r: 1.0, phi: 1.2, th: 0.4, v: 0.62 },
+    { r: 0.86, phi: 2.05, th: 2.5, v: -0.95 },
+    { r: 0.7, phi: 0.5, th: 4.5, v: 1.3 }
+  ];
   const P = (label, min, max, step, value) => ({ label, min, max, step, value });
-  const bellOf = x => (x <= 0 || x >= 1) ? 0 : Math.sin(Math.PI * x) * Math.sin(Math.PI * x);
-
-  function turns(places) {
-    const ang = places.map(p => wrap(Math.atan2(p[1], p[0]) + Math.PI / 2 + 1e-6, TURN) + (Math.hypot(p[0], p[1]) < 0.04 ? -TURN : 0));
-    const idx = places.map((p, i) => i).sort((a, b) => ang[a] - ang[b]), rank = [];
-    idx.forEach((i, r) => { rank[i] = r; });
-    return rank;
+  const PARAMS = {
+    pace: P('Orbit pace', 0.3, 2.5, 0.01, 1),
+    size: P('Tick size', 0.5, 1.5, 0.01, 1),
+    depth: P('Depth', 0, 1, 0.01, 0.7),
+    paths: P('Orbit paths', 0, 1, 0.01, 0.35),
+    dot: P('Center dot size (0 hides it)', 0, 1.4, 0.01, 0),
+    swell: P('Swell with the voice', 0, 0.6, 0.01, 0.26)
+  };
+  const DEFAULTS = Object.fromEntries(Object.entries(PARAMS).map(([k, p]) => [k, p.value]));
+  function view(yaw, tilt) {
+    const st = Math.sin(tilt), ct = Math.cos(tilt), sy = Math.sin(yaw), cy = Math.cos(yaw);
+    return (x, y, z) => { const x1 = x * cy + z * sy, z1 = -x * sy + z * cy; return [x1, -(y * ct - z1 * st), y * st + z1 * ct]; };
   }
-  /* The calm light: a little warmer than Idle, well short of Attention, slow; it lifts softly with each count */
-  const calm = (S, beat) => te => { const k = beat(te - HOME); return { hue: 0.4 + 0.08 * k, flow: 0.34 + 0.25 * k, warp: 0.9, sheen: 0.95 + 0.15 * k }; };
-
-  /* One state, as orb-states' outing(): figure(tau, p) gives the ten places [x, y, size, square] on the ring's scale */
-  function outing(id, name, note, span, params, figure, more) {
-    const DEF = {}, kept = {};
-    for (const k in params) DEF[k] = params[k].value;
-    add(Object.assign({
-      id, name, from: 'circle', to: 'circle', via: 'circle', params,
-      L: p => HOME + span(p || DEF) + TAIL,
-      spec: note + ' Starts and ends on the dot, and opens and closes with the same peel as every change of state.',
-      draw(ctx, t, p) {
-        p = p || DEF;
-        const S = span(p), tau = clamp(t - HOME, 0, S), fig = figure(tau, p, S), n = fig.length;
-        const key = Object.keys(p).map(k => p[k]).join(','), k0 = kept[key] || (kept[key] = { out: turns(figure(0, p, S)), back: turns(figure(S, p, S)) });
-        const shut = S - CLOSE - (n - 1) * SWEEP;
-        ctx.fillStyle = INK;
-        for (let j = 0; j < n; j++) {
-          const f = fig[j], e = ease5((tau - k0.out[j] * SWEEP) / OPEN) * (1 - ease5((tau - shut - k0.back[j] * SWEEP) / CLOSE));
-          mark(ctx, f[0] * e * RAD, f[1] * e * RAD, lerp(G.R, G.DOT * p.size * f[2], e), clamp(e * f[3], 0, 1), 0);
+  function figure(t, o) {
+    const pt = view(t * 0.42 * o.pace, 0.3), marks = [], paths = [];
+    for (const orb of ORBITS) {
+      const nx = Math.sin(orb.phi) * Math.cos(orb.th), ny = Math.cos(orb.phi), nz = Math.sin(orb.phi) * Math.sin(orb.th);
+      const ul = Math.max(1e-6, Math.hypot(nx, ny)), ux = -ny / ul, uy = nx / ul;
+      const vx = -nz * uy, vy = nz * ux, vz = nx * uy - ny * ux;
+      const at = a => pt((ux * Math.cos(a) + vx * Math.sin(a)) * orb.r, (uy * Math.cos(a) + vy * Math.sin(a)) * orb.r, vz * Math.sin(a) * orb.r);
+      for (let m = 0; m < 4; m++) { const p = at(t * orb.v * o.pace + m / 4 * TURN + orb.th); marks.push([p[0], p[1], p[2] / orb.r]); }
+      paths.push([at, orb.r]);
+    }
+    return { marks, paths };
+  }
+  function ranks(fig) {
+    const angle = p => wrap(Math.atan2(p[1], p[0]) + Math.PI / 2 + 1e-6, TURN);
+    const order = fig.map((_, i) => i).sort((a, b) => angle(fig[a]) - angle(fig[b])), rank = [];
+    order.forEach((j, i) => { rank[j] = i; }); return rank;
+  }
+  const cache = new Map();
+  add({
+    id: 'recording-v2', name: 'Recording v2', L: HOME + SPAN + TAIL,
+    from: 'circle', to: 'circle', via: 'circle', mic: true, params: PARAMS,
+    spec: 'Combines 11 Working, orbits with 04 Recording: twelve ticks travel on three tilted orbits, four per orbit, filling into soft squares and emptying over Recording’s original 20.4-second cycle. The marks respond subtly to voice. The optional center dot also follows voice and starts hidden. Opens and closes with the Orb peel through one dot.',
+    draw(ctx, t, o) {
+      o = o || DEFAULTS;
+      const tau = clamp(t - HOME, 0, SPAN), run = clamp(tau - OPEN_END, 0, RUN);
+      const fig = figure(run, o), ticks = ringTicks(run);
+      if (!cache.has(o.pace)) cache.set(o.pace, { out: ranks(figure(0, o).marks), back: ranks(figure(RUN, o).marks) });
+      const order = cache.get(o.pace), lv = level(voiceIn, t, 0.09);
+      const opened = ease5(tau / OPEN_END) * (1 - ease5((tau - SHUT) / (SPAN - SHUT)));
+      const deep = z => lerp(1 - 0.6 * o.depth, 1, clamp((z + 1) / 2, 0, 1));
+      ctx.fillStyle = INK;
+      dot(ctx, 0, 0, 0.0658 * o.dot * (1 + o.swell * lv) * opened);
+      for (let j = 0; j < N; j++) {
+        const f = fig.marks[j], k = ticks[j];
+        const e = ease5((tau - order.out[j] * SWEEP) / OPEN) * (1 - ease5((tau - SHUT - order.back[j] * SWEEP) / CLOSE));
+        const n = lerp(2, tickExp(k.q), e);
+        const r = lerp(0.0159, 0.03055, k.s) * o.size * deep(f[2]) * (1 + 0.25 * o.swell * lv);
+        const a = lerp(G.R, tickHalf(r, n), e);
+        superMark(ctx, f[0] * G.RING * e, f[1] * G.RING * e, a, n, (Math.atan2(f[1], f[0]) + k.turn * Math.PI / 2) * e);
+      }
+      trim(() => {
+        for (const [at, radius] of fig.paths) for (let j = 0; j < 14; j++) {
+          const p = at(j / 14 * TURN);
+          dot(ctx, p[0] * G.RING * opened, p[1] * G.RING * opened, 0.0085 * o.paths * o.size * deep(p[2] / radius) * opened);
         }
-      }
-    }, more));
-  }
-  const ring = (k, r) => [Math.cos(-Math.PI / 2 + k * STEP) * r, Math.sin(-Math.PI / 2 + k * STEP) * r];
-  const REST = G.REST / G.DOT;          /* a ring dot at Idle's resting size */
-
-  /* Ten marks gather into three soft squares in the pasted motion's triangular layout. */
-  const SB = 9.5;
-  const THREE = { r: 0.56, base: 0, size: 2.0 };
-  outing('recording-v2', 'Recording v2',
-    'The dot opens into the ring of ten, which draws together, clockwise, into three soft squares in a triangle. They rest and are counted through now and then, each swelling a little in turn, then part into the ring again and gather home.',
-    () => SB,
-    { size: P('Dot size', 0.5, 1.5, 0.01, 1) },
-    (tau, o, S) => {
-      const N = 3, L = THREE, shut = S - CLOSE - 9 * SWEEP, fig = [];
-      for (let k = 0; k < TEN; k++) {
-        const ak = k * STEP, pip = Math.floor(wrap(ak - L.base + TURN / (2 * N) + 1e-6, TURN) / (TURN / N)) % N;
-        const ap = -Math.PI / 2 + L.base + pip * TURN / N, a = ring(k, 1), b = [Math.cos(ap) * L.r, Math.sin(ap) * L.r];
-        const m = ease5((tau - 1.15 - pip * 0.12) / 1.0) * (1 - ease5((tau - (shut - 1.35) - pip * 0.1) / 0.9));      /* a pip's marks travel together, so they meet as one */
-        const beat = bellOf((tau - 3.3 - pip * 0.34) / 0.75) + bellOf((tau - 6.0 - pip * 0.34) / 0.75);
-        fig.push([lerp(a[0], b[0], m), lerp(a[1], b[1], m), lerp(REST * 1.05, L.size, m) * (1 + 0.12 * beat * m), m]);
-      }
-      return fig;
+      });
     },
-    { look: calm(SB, tau => Math.max(bellOf((tau - 3.3) / 1.8), bellOf((tau - 6.0) / 1.8))) });
+    look(t) {
+      const tau = clamp(t - HOME, 0, SPAN), e = ease5(tau / OPEN_END) * (1 - ease5((tau - SHUT) / (SPAN - SHUT)));
+      const lv = level(voiceIn, t, 0.09) * e;
+      return { hue: 0.55 + 0.3 * lv, flow: 0.55 + 1.1 * lv, warp: 1.05, sheen: 1 };
+    }
+  });
 })();

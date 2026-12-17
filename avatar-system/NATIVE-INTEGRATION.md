@@ -39,12 +39,14 @@ In short:
 SHA-256 of the files this round builds:
 
 - `avatar-system/liquid-avatar.js` (2,076 lines): `5ca8f45417dbfcb2484bc4e50d1408e438afba093d45eac6bd11f2840df1a2da`
-- `avatar-system/states-runtime.js` (1,942 lines): `efe424aba46104a3578ee62297aba321b890bf1afeb6d93144efdf5db97efcbc`
+- `avatar-system/states-runtime.js` (1,942 lines): `9dac577b1a0595e54b5adb01c5ce5b977249e5d7016822e03c775eb864de5475`
 - `avatar-system/native/host.html` (250 lines): `0cccf72d52e6480cbd52573af9acd042fc55c7b70da955340fe966ae2ebbca21`
 
 **2026-12-16 control update.** Recording’s center-dot size now allows 0 (hidden); its default remains 1. This control-only update did not change runtime line numbers. The Node check again ended with "all good" and the browser equivalence check passed all 22 states. Native host proofs and Swift typechecks were not rerun for this update.
 
-**2026-12-16 Recording v2.** The studio adds a separate `recording-v2` variant, using the supplied Pending opening and a fixed three-square layout. The generated runtime hash above includes it; line numbers are unchanged. The liquid system still selects its original twenty-two mapped states. The Node check ended with "all good", browser equivalence passed all 22 system states, and the variant matched Pending at count 3 over 601 sampled frames, including its loop endpoints. Lottie generation also passed. Native host proofs and Swift typechecks were not rerun for this studio-only variant.
+**2026-12-16 Recording v2, first experiment (superseded below).** The studio added a separate `recording-v2` variant, using the supplied Pending opening and a fixed three-square layout. Runtime line numbers were unchanged. The liquid system still selects its original twenty-two mapped states. The Node check ended with "all good", browser equivalence passed all 22 system states, and the variant matched Pending at count 3 over 601 sampled frames, including its loop endpoints. Lottie generation also passed. Native host proofs and Swift typechecks were not rerun for this studio-only variant.
+
+**2026-12-16 Recording v2, Working + Recording.** At the owner’s request, `recording-v2` now combines state 11’s three tilted orbital planes with state 04’s exact tick geometry and 20.4-second fill/empty cycle. Twelve ticks are distributed four per orbit; the center dot defaults to hidden and can follow voice. The Orb opening/closing makes the full loop 22.33 s. The runtime hash above reflects this version; line numbers and the twenty-two system mappings are unchanged. Node checks ended with "all good" and browser equivalence passed all 22 system states. Additional checks covered the variant over 1,341 frames, parameter extremes, loop endpoints within 1e-10, tick geometry against Recording at six phases, synthetic live-input response and Lottie generation. Native proofs, Swift typechecks and a physical microphone session were not rerun.
 
 **Where the numbers come from.** The proofs ran on one Mac (Apple M1 Max, macOS 26.5.2, Xcode 26.5, Swift
 6.3.2). Their harnesses are not in this repo; their results are recorded here and tagged:
