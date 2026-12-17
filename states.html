@@ -5503,6 +5503,19 @@ void main(){
 
   // Shareable links select the requested state after built-in and saved motions are restored.
   const linkedState = new URLSearchParams(location.search).get('state');
+  // A saved browser selection may omit a bundled state. A direct link explicitly asks to restore it.
+  if (linkedState && !A.byId(linkedState)) {
+    let bundled = null;
+    try { bundled = JSON.parse(bakedText); } catch (e) {}
+    if (bundled && bundled.added.some(st => st.id === linkedState)) {
+      const recovered = A.restore(bundled);
+      for (const source of recovered.sources) {
+        if (!lib.sources.some(saved => saved.name === source.name && saved.code === source.code)) lib.sources.push(source);
+      }
+      renderList();
+      refresh(false);
+    }
+  }
   if (linkedState && studioStates().some(st => st.id === linkedState)) {
     avatar.set(linkedState);
     setSide(true);
