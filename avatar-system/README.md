@@ -30,6 +30,9 @@ depth) and the seven states added since, and its Solving still stands for arrang
 own day (▶ 播放一天, 153.3 s) now passes through all twenty-two. `../demo/Recording_vs_Figma.png` sets the new
 Recording beside the Figma render.
 
+The generated runtime also carries the studio’s `recording-v2` experiment. The liquid system selects only
+its twenty-two mapped states; Recording v2 does not change its Recording status.
+
 ## Using it
 
 ```html

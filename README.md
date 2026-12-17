@@ -6,8 +6,8 @@ self-contained HTML page: open it in Chrome, Edge or Safari, no build step and n
 | Page | What it is for |
 |---|---|
 | `index.html` | **Motion Lab.** Each of the ten approved states as a short, editable JavaScript snippet with a live preview and a collapsible code panel. It carries its own copy of the engine from before Recording became the ring of ticks, so its Recording is still the Microphone. |
-| `states.html` | **Avatar States.** The fifteen states of the liquid avatar (the ten core states, with Recording as the ring of ticks, and five orb states) plus any number of added ones, with the transitions between them, the screen gradient, a Controls panel, motion import, and every export (Lottie, MP4, MOV, PNG, spec, web runtime). |
-| `avatar-system/index.html` | **Liquid avatar system.** One avatar for the device's front display and the app (sidebar icon, companion over the chat, status chip), driven by system status. Its fifteen states each stand for one status of the system, and every change of state flows like a liquid. See [`avatar-system/README.md`](avatar-system/README.md). |
+| `states.html` | **Avatar States.** The twenty-two system states plus Recording v2 (23 states total), with support for more imported motions, transitions between states, the screen gradient, a Controls panel, motion import, and every export (Lottie, MP4, MOV, PNG, spec, web runtime). |
+| `avatar-system/index.html` | **Liquid avatar system.** One avatar for the device's front display and the app (sidebar icon, companion over the chat, status chip), driven by system status. Its twenty-two states each stand for one status of the system, and every change of state flows like a liquid. See [`avatar-system/README.md`](avatar-system/README.md). |
 
 Avatar States and the liquid avatar run the same motion engine and avatar runtime (the avatar's
 `states-runtime.js` is generated from `states.html`); Motion Lab runs an earlier copy of it. The engine and
@@ -15,9 +15,9 @@ runtime were originally designed by [HOW+HOW](https://how.studio).
 
 ## Avatar States (`states.html`)
 
-- **States** on the left: the same fifteen, in the same order, as the liquid avatar. The ten core states
+- **States** on the left: the same twenty-two, in the same order, as the liquid avatar, followed by **23 Recording v2**. The ten core states
   come first; nine are the approved set, unchanged, and Recording is now the ring of ticks (below). The
-  five orb states follow as 11 to 15, and any state you add from a motion comes after them.
+  five orb states follow as 11 to 15, the seven app states as 16 to 22, and Recording v2 as 23.
 - **Stage** in the middle: icon, gradient, offline, pause, invert, and a live microphone for states that listen.
 - **Controls** on the right (fold it away with the arrow). Speed and size work on every state. Each of
   the ten core states has its own fine controls (Working's pieces and tilt, Listening's swell, Recording's
@@ -43,6 +43,15 @@ where the ticks are changing.
 
 The Microphone it replaces stays in the engine as motion 06F: add it in **Import motion** to compare. It
 keeps its own controls and the pace it had as Recording.
+
+### Recording v2: dot → ring → three squares
+
+Select **23 Recording v2** for the supplied Pending motion’s opening: one dot peels into a ring of ten,
+then neighbouring marks gather clockwise into three soft squares in a triangle. The squares pulse gently
+in sequence, separate into the ring, and return to the dot for a seamless 9.87-second loop. The layout is
+fixed at three squares; Controls adjust Dot size, Speed and Size. Its code is in
+[`motions/recording-v2.js`](motions/recording-v2.js), and it supports the studio’s normal exports.
+This is an additional studio variant; the system’s Recording status continues to use the ring of ticks.
 
 ### The orb states
 
