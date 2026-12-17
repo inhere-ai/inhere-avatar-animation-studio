@@ -6,7 +6,7 @@ self-contained HTML page: open it in Chrome, Edge or Safari, no build step and n
 | Page | What it is for |
 |---|---|
 | `index.html` | **Motion Lab.** Each of the ten approved states as a short, editable JavaScript snippet with a live preview and a collapsible code panel. It carries its own copy of the engine from before Recording became the ring of ticks, so its Recording is still the Microphone. |
-| `states.html` | **Avatar States.** The twenty-two system states plus Recording v2 (23 states total), with support for more imported motions, transitions between states, the screen gradient, a Controls panel, motion import, and every export (Lottie, MP4, MOV, PNG, spec, web runtime). |
+| `states.html` | **Avatar States.** Twenty selected states, including Recording v2 and Recording v3, with support for more imported motions, transitions between states, the screen gradient, a Controls panel, motion import, and every export (Lottie, MP4, MOV, PNG, spec, web runtime). |
 | `avatar-system/index.html` | **Liquid avatar system.** One avatar for the device's front display and the app (sidebar icon, companion over the chat, status chip), driven by system status. Its twenty-two states each stand for one status of the system, and every change of state flows like a liquid. See [`avatar-system/README.md`](avatar-system/README.md). |
 
 Avatar States and the liquid avatar run the same motion engine and avatar runtime (the avatar's
@@ -15,9 +15,9 @@ runtime were originally designed by [HOW+HOW](https://how.studio).
 
 ## Avatar States (`states.html`)
 
-- **States** on the left: the same twenty-two, in the same order, as the liquid avatar, followed by **23 Recording v2**. The ten core states
-  come first; nine are the approved set, unchanged, and Recording is now the ring of ticks (below). The
-  five orb states follow as 11 to 15, the seven app states as 16 to 22, and Recording v2 as 23.
+- **States** on the left: twenty selected states, keeping their original numbers. **05 Speaking**, **16 Pending**,
+  **18 Adrift** and **21 Hop** are removed from the studio list and all studio exports. **23 Recording v2** and
+  **24 Recording v3** follow the remaining system states. The native liquid system keeps its 22-state contract.
 - **Stage** in the middle: icon, gradient, offline, pause, invert, and a live microphone for states that listen.
 - **Controls** on the right (fold it away with the arrow). Speed and size work on every state. Each of
   the ten core states has its own fine controls (Working's pieces and tilt, Listening's swell, Recording's
@@ -53,6 +53,15 @@ A subtle voice pulse changes tick size; Controls adjust Tick size, Swell with th
 Enable the microphone for live audio, or leave it off for the simulated voice.
 Source: [`motions/recording-v2.js`](motions/recording-v2.js). All studio exports are supported.
 This replaces the previous Recording v2 experiments; the system’s Recording status is unchanged.
+
+### Recording v3: a liquid ring
+
+Select **24 Recording v3** for the Orb family’s softer motion: ten marks peel out of a dot into one
+slightly tilted ring, drift and swell with a travelling voice wave, then gather back into the dot.
+Front marks are rounder and fuller; back marks become soft squares. There are no extra orbits or
+inner decorations. The full loop is 10.57 seconds. Controls adjust Mark size, Voice wave, Ring tilt,
+Depth and Soft squares, plus overall Speed and Size. Live microphone input is optional.
+Source: [`motions/recording-v3.js`](motions/recording-v3.js).
 
 ### The orb states
 
