@@ -44,19 +44,15 @@ where the ticks are changing.
 The Microphone it replaces stays in the engine as motion 06F: add it in **Import motion** to compare. It
 keeps its own controls and the pace it had as Recording.
 
-### Recording v2: Working orbits + Recording ticks
+### Recording v2: a single ring
 
-Select **23 Recording v2** to combine **11 Working, orbits** with **04 Recording**. Twelve ticks travel
-on Working’s three tilted planes (four per orbit), while Recording’s original size, corner and turn easing
-fills them into soft squares and empties them again over 20.4 seconds. The Orb peel opens and closes the
-figure through one dot, making the full loop 22.33 seconds. Tick sizes respond subtly to voice; the
-optional center dot follows voice too and starts hidden.
-
-Controls adjust Orbit pace, Tick size, Depth, Orbit paths, Center dot size (0 hides it), and Swell with the
-voice, as well as overall Speed and Size. Enable the microphone to use live audio; otherwise the original
-simulated voice drives it. Source: [`motions/recording-v2.js`](motions/recording-v2.js). It supports the
-studio’s normal exports. This replaces the earlier three-square Recording v2 experiment; the system’s
-Recording status continues to use the original ring of ticks.
+Select **23 Recording v2** for one circular ring of twelve recording ticks and an empty center.
+The ticks fill clockwise into soft squares over 10.2 seconds and empty over the next 10.2 seconds,
+using Recording’s original size, corner and turn easing. There are no inner marks or orbit paths.
+A subtle voice pulse changes tick size; Controls adjust Tick size, Swell with the voice, Speed and Size.
+Enable the microphone for live audio, or leave it off for the simulated voice.
+Source: [`motions/recording-v2.js`](motions/recording-v2.js). All studio exports are supported.
+This replaces the previous Recording v2 experiments; the system’s Recording status is unchanged.
 
 ### The orb states
 
