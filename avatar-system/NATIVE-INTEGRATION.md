@@ -39,8 +39,10 @@ In short:
 SHA-256 of the files this round builds:
 
 - `avatar-system/liquid-avatar.js` (2,076 lines): `5ca8f45417dbfcb2484bc4e50d1408e438afba093d45eac6bd11f2840df1a2da`
-- `avatar-system/states-runtime.js` (1,942 lines): `1fcd12f686db2f7961a655ffb4cf8839c3dd4f4ba8d435c9c3155f9a72453c73`
+- `avatar-system/states-runtime.js` (1,942 lines): `f9ef8ee5b4a9152701bd80e23293fad04123fce65245c6159d0407a5358b572c`
 - `avatar-system/native/host.html` (250 lines): `0cccf72d52e6480cbd52573af9acd042fc55c7b70da955340fe966ae2ebbca21`
+
+**2026-12-16 control update.** Recording’s center-dot size now allows 0 (hidden); its default remains 1. The runtime hash above reflects this control-only update, with no line-number changes. The Node check again ended with "all good" and the browser equivalence check passed all 22 states. Native host proofs and Swift typechecks were not rerun for this update.
 
 **Where the numbers come from.** The proofs ran on one Mac (Apple M1 Max, macOS 26.5.2, Xcode 26.5, Swift
 6.3.2). Their harnesses are not in this repo; their results are recorded here and tagged:

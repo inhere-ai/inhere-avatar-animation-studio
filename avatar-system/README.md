@@ -136,7 +136,7 @@ Experiments), rebuilt from the avatar's own parts as the engine motion `rec-ring
   glides round at the front, where the ticks are changing, once every 10.2 s. The glow rises, leans warm and
   flows faster with the voice, as Recording's always has.
 - **Where it lives.** It is built into the engine in `states.html`, where the Avatar States tool gives it
-  controls for the dot's size, its swell with the voice and the ticks' size. `sync.mjs` copies it into
+  controls for the dot's size (0 hides the center dot), its swell with the voice and the ticks' size. `sync.mjs` copies it into
   `states-runtime.js` with the rest. The Microphone it replaces stays in the engine as motion 06F, which the
   tool can add as a state to compare.
 

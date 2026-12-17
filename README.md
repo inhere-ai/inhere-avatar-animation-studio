@@ -38,7 +38,7 @@ Further Experiments), measured off its render frame by frame and built into the 
 (06G). A dot in the middle swells with the voice. Round it, twelve small dots at the hours turn into soft
 squares one by one, clockwise from the top, so the ring fills like a clock face over 10.2 s and empties the
 same way round over the next 10.2 s. Its fine controls are the dot's size, how much it swells with the
-voice, and the ticks' size. Its light fills the rim with the ring, with a brighter light gliding round
+voice, and the ticks' size. Set **Center dot size (0 hides it)** to **0** in Controls to show only the ring; this setting is saved and included in exports. **Reset to approved** restores the center dot. Its light fills the rim with the ring, with a brighter light gliding round
 where the ticks are changing.
 
 The Microphone it replaces stays in the engine as motion 06F: add it in **Import motion** to compare. It

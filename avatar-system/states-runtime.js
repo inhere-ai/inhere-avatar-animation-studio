@@ -68,7 +68,7 @@
     on: { bounce: ['Opening bounce (lower is bouncier)', 0.15, 0.9, 0.01], ring: ['Ring bounce (lower is bouncier)', 0.15, 0.9, 0.01], swell: ['Ready swell', 0, 1, 0.01] },
     idle: { breath: ['Breath', 0, 0.12, 0.001], square: ['Squareness', 2, 4.9, 0.05], turn: ['Turns per loop', 0, 3, 1] },
     listening: { amp: ['Swell with the voice', 0, 2, 0.01], spread: ['Spread from the top, s', 0, 0.8, 0.01], tip: ['Tip back', 0, 0.5, 0.01] },
-    recording: { dot: ['Dot size', 0.6, 1.4, 0.01], swell: ['Dot swells with the voice', 0, 0.6, 0.01], tick: ['Tick size', 0.6, 1.4, 0.01] },
+    recording: { dot: ['Center dot size (0 hides it)', 0, 1.4, 0.01], swell: ['Dot swells with the voice', 0, 0.6, 0.01], tick: ['Tick size', 0.6, 1.4, 0.01] },
     speaking: { height: ['Bar height', 0, 4, 0.05], spread: ['Bar spacing', 0.07, 0.11, 0.001] },
     thinking: { reach: ['Swarm reach', 0, 1.3, 0.01], wander: ['Wander', 0, 0.03, 0.0005] },
     working: { pieces: ['Pieces', 3, 9, 1], tilt: ['Tilt', 0.5, 1.5, 0.01], surge: ['Surge in pace', 0, 1.4, 0.01], size: ['Piece size', 0.5, 1.4, 0.01] },
