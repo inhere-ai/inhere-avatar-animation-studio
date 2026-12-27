@@ -54,6 +54,8 @@ SHA-256 of the files this round builds:
 
 **2026-12-16 editor entry and Recording v4.** The root entry now opens the current editor with Recording v3 selected; the original ten-state Motion Lab is preserved at `motion-lab.html`. State query links select a variant after saved motions are restored, recovering bundled states when an older browser selection omits the requested variant. Recording v4 (25) extends Pending’s dot-to-ring gathering into five voice-responsive waveform bars (10.57 s). The studio now exposes and exports 21 states; the native system retains its 22 mapped states. The runtime hash above includes v4 and line numbers are unchanged. Node checks ended with "all good" and browser equivalence passed all 22 system states. V4 frame/parameter, loop, synthetic microphone, Lottie, export and save/restore checks passed. Browser checks confirmed the root entry selects v3 and the direct v4 link selects v4. Native proofs, Swift typechecks and a physical microphone session were not rerun.
 
+**2026-12-27 all states back in the studio.** `states.html` lists and exports every state again: Speaking (05), Pending (16), Adrift (18) and Hop (21) return, 25 in all, which supersedes the 2026-12-16 studio selection. No motion changed: regenerating the runtime gives the same file, so the hash above stands. Node checks ended with "all good"; the page's list, spec, Lottie, export readme and exported runtime each carry all 25.
+
 **Where the numbers come from.** The proofs ran on one Mac (Apple M1 Max, macOS 26.5.2, Xcode 26.5, Swift
 6.3.2). Their harnesses are not in this repo; their results are recorded here and tagged:
 

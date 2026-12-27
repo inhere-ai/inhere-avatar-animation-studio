@@ -31,8 +31,8 @@ own day (▶ 播放一天, 153.3 s) now passes through all twenty-two. `../demo/
 Recording beside the Figma render.
 
 The generated runtime also carries the studio’s `recording-v2`, `recording-v3` and `recording-v4` experiments. The liquid
-system selects only its twenty-two mapped states. The studio omits Speaking, Pending, Adrift and Hop from
-its list and exports; these UI choices do not change the system’s status contract.
+system selects only its twenty-two mapped states. The studio lists and exports those
+twenty-two and the three experiments, twenty-five in all.
 
 ## Using it
 
