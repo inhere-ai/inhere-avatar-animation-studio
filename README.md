@@ -7,7 +7,7 @@ self-contained HTML page: open it in Chrome, Edge or Safari, no build step and n
 |---|---|
 | `index.html` | **Current editor entry.** Opens `states.html` with Recording v3 selected. A `?state=recording-v4` link selects v4 instead. |
 | `motion-lab.html` | **Motion Lab.** Each of the ten approved states as a short, editable JavaScript snippet with a live preview and a collapsible code panel. It carries its own copy of the engine from before Recording became the ring of ticks, so its Recording is still the Microphone. |
-| `states.html` | **Avatar States.** Twenty-one selected states, including Recording v2, v3 and v4, with support for more imported motions, transitions between states, the screen gradient, a Controls panel, motion import, and every export (Lottie, MP4, MOV, PNG, spec, web runtime). |
+| `states.html` | **Avatar States.** All twenty-five states: the twenty-two system states plus Recording v2, v3 and v4, with support for more imported motions, transitions between states, the screen gradient, a Controls panel, motion import, and every export (Lottie, MP4, MOV, PNG, spec, web runtime). |
 | `avatar-system/index.html` | **Liquid avatar system.** One avatar for the device's front display and the app (sidebar icon, companion over the chat, status chip), driven by system status. Its twenty-two states each stand for one status of the system, and every change of state flows like a liquid. See [`avatar-system/README.md`](avatar-system/README.md). |
 
 Avatar States and the liquid avatar run the same motion engine and avatar runtime (the avatar's
@@ -16,9 +16,9 @@ runtime were originally designed by [HOW+HOW](https://how.studio).
 
 ## Avatar States (`states.html`)
 
-- **States** on the left: twenty-one selected states, keeping their original numbers. **05 Speaking**, **16 Pending**,
-  **18 Adrift** and **21 Hop** are removed from the studio list and all studio exports. **23 Recording v2** and
-  **24 Recording v3** and **25 Recording v4, waveform** follow the remaining system states. The native liquid system keeps its 22-state contract.
+- **States** on the left: all twenty-five. The first twenty-two are the liquid avatar's, in the same order: the ten
+  core states (01 to 10, with **05 Speaking**), the five orb states (11 to 15) and the seven app states (16 to 22).
+  **23 Recording v2**, **24 Recording v3** and **25 Recording v4, waveform** follow. Every export covers the same list.
 - **Stage** in the middle: icon, gradient, offline, pause, invert, and a live microphone for states that listen.
 - **Controls** on the right (fold it away with the arrow). Speed and size work on every state. Each of
   the ten core states has its own fine controls (Working's pieces and tilt, Listening's swell, Recording's
